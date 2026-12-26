@@ -1,0 +1,17 @@
+# Builds TensorFlow Lite and KissFFT for iPhone with the same options as the other platforms.
+# Use scripts/build-libraries.sh. The app itself is built by Sukut.xcodeproj.
+cmake_minimum_required(VERSION 3.25)
+project(SukutPhoneLibraries LANGUAGES C CXX)
+set(CMAKE_MACOSX_BUNDLE OFF)
+set(CPUINFO_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+set(CPUINFO_BUILD_UNIT_TESTS OFF CACHE BOOL "" FORCE)
+set(CPUINFO_BUILD_MOCK_TESTS OFF CACHE BOOL "" FORCE)
+set(CPUINFO_BUILD_BENCHMARKS OFF CACHE BOOL "" FORCE)
+set(FLATBUFFERS_BUILD_FLATC OFF CACHE BOOL "" FORCE)
+set(FLATBUFFERS_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(FLATBUFFERS_INSTALL OFF CACHE BOOL "" FORCE)
+set(SUKUT_AUDIO OFF CACHE BOOL "")
+set(SUKUT_WINDOW OFF CACHE BOOL "")
+set(SUKUT_DEV_TOOLS OFF CACHE BOOL "")
+add_subdirectory("${CMAKE_CURRENT_SOURCE_DIR}/../Linux" "${CMAKE_CURRENT_BINARY_DIR}/shared" EXCLUDE_FROM_ALL)
+add_custom_target(libraries ALL DEPENDS tensorflow-lite kissfft)

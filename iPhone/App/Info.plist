@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+<key>CFBundleName</key><string>Sukut</string>
+<key>CFBundleDisplayName</key><string>Sukut</string>
+<key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
+<key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
+<key>CFBundleDevelopmentRegion</key><string>en</string>
+<key>CFBundleLocalizations</key><array><string>en</string><string>ar</string></array>
+<key>LSRequiresIPhoneOS</key><true/>
+<key>UILaunchScreen</key><dict/>
+<key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
+<key>UISupportedInterfaceOrientations</key><array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+<key>PHPhotoLibraryPreventAutomaticLimitedAccessAlert</key><true/>
+<key>UIPrefersShowingLanguageSettings</key><true/>
+<key>LSSupportsOpeningDocumentsInPlace</key><false/>
+<key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeName</key><string>Video or recording</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string><key>LSItemContentTypes</key><array><string>public.movie</string><string>public.audio</string></array></dict></array>
+<key>BGTaskSchedulerPermittedIdentifiers</key><array><string>$(PRODUCT_BUNDLE_IDENTIFIER).copies</string></array>
+<key>UIBackgroundModes</key><array><string>audio</string></array>
+<key>NSPhotoLibraryUsageDescription</key><string>Sukut shows your videos and plays them with the music removed. They stay on this iPhone.</string>
+<key>NSPhotoLibraryAddUsageDescription</key><string>Sukut can save a filtered copy of a video to Photos.</string>
+<key>NSCameraUsageDescription</key><string>Only when you choose to take a photo or video for a website, for example to upload it.</string>
+<key>NSMicrophoneUsageDescription</key><string>Only for the sound of a video you choose to record for a website.</string>
+<key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoadsInWebContent</key><true/><key>NSAllowsLocalNetworking</key><true/></dict>
+</dict></plist>

@@ -1,0 +1,279 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+		A7916AFBC2D6F12207AD81AF /* SukutLibraries.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = 1EF88C40F6450242ADBCC7F0; };
+		6D458FCF6A348A609202A64D /* engine in Resources */ = {isa = PBXBuildFile; fileRef = CBEB8F4F59483F68BB8DA2A9; };
+
+		D4379B8CC0DEA5066021721F /* Sukut.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Sukut.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		1EF88C40F6450242ADBCC7F0 /* SukutLibraries.xcframework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; name = SukutLibraries.xcframework; path = Libraries/SukutLibraries.xcframework; sourceTree = "<group>"; };
+		CBEB8F4F59483F68BB8DA2A9 /* engine */ = {isa = PBXFileReference; lastKnownFileType = folder; name = engine; path = ../Windows/assets/engine; sourceTree = "<group>"; };
+
+		3CF137906D21AB2AEC7D1185 = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 67A1D682E90CB99D6C23C3F0 /* Sukut */;
+		};
+
+		4CD62FA392FC905FC5F1CD15 /* App */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				3CF137906D21AB2AEC7D1185,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		B07C0F9342758504DE4B8469 /* Engine */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Engine;
+			sourceTree = "<group>";
+		};
+
+		12693067E250FC982D782144 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A7916AFBC2D6F12207AD81AF,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+
+		DED9AE127DE7797E2E4C28D1 = {
+			isa = PBXGroup;
+			children = (
+				4CD62FA392FC905FC5F1CD15 /* App */,
+				B07C0F9342758504DE4B8469 /* Engine */,
+				CBEB8F4F59483F68BB8DA2A9 /* engine */,
+				1EF88C40F6450242ADBCC7F0,
+				BB1E2C5D6A29A2CA923024EC /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		BB1E2C5D6A29A2CA923024EC /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				D4379B8CC0DEA5066021721F /* Sukut.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+
+		67A1D682E90CB99D6C23C3F0 /* Sukut */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 24358B0849E0B979AB8E2436;
+			buildPhases = (
+				5E1C7A0B94D24F6E8A3B2C11 /* Check inputs */,
+				157D78CA8FFD72BD87427F48 /* Sources */,
+				12693067E250FC982D782144 /* Frameworks */,
+				2A5C9EA44AAB1557D3B371D1 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				4CD62FA392FC905FC5F1CD15 /* App */,
+				B07C0F9342758504DE4B8469 /* Engine */,
+			);
+			name = Sukut;
+			productName = Sukut;
+			productReference = D4379B8CC0DEA5066021721F /* Sukut.app */;
+			productType = "com.apple.product-type.application";
+		};
+
+		82EAE6E056795139D54E8B87 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2600;
+			};
+			buildConfigurationList = 161EAD40351E7EDD11247B4F;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				ar,
+				Base,
+			);
+			mainGroup = DED9AE127DE7797E2E4C28D1;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = BB1E2C5D6A29A2CA923024EC /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				67A1D682E90CB99D6C23C3F0 /* Sukut */,
+			);
+		};
+
+		2A5C9EA44AAB1557D3B371D1 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6D458FCF6A348A609202A64D,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		5E1C7A0B94D24F6E8A3B2C11 /* Check inputs */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Check inputs";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/bash;
+			shellScript = "exec bash \"$SRCROOT/scripts/check-inputs.sh\"\n";
+		};
+		157D78CA8FFD72BD87427F48 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+
+		B5971B0FD28DB930E2D8E876 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ONLY_ACTIVE_ARCH = YES;
+				ENABLE_TESTABILITY = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DEBUG";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_CXX_LANGUAGE_STANDARD = "c++20";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				GCC_OPTIMIZATION_LEVEL = 2;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				OTHER_CPLUSPLUSFLAGS = (
+					"$(OTHER_CFLAGS)",
+					"-ffp-contract=off",
+				);
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		F06E215F27542E62217BCA17 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_CXX_LANGUAGE_STANDARD = "c++20";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				GCC_OPTIMIZATION_LEVEL = 2;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				OTHER_CPLUSPLUSFLAGS = (
+					"$(OTHER_CFLAGS)",
+					"-ffp-contract=off",
+				);
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		0234D6CA64421AB5C189EDE3 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 3;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = NO;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/Engine",
+					"$(SRCROOT)/../Windows/src",
+				);
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.6.1;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lc++",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.altarafiya.Sukut.browser;
+				PRODUCT_NAME = Sukut;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_OBJC_BRIDGING_HEADER = Engine/SukutFilter.h;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		567291E43656236A534E25A9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 3;
+				DEVELOPMENT_TEAM = "";
+				GENERATE_INFOPLIST_FILE = NO;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/Engine",
+					"$(SRCROOT)/../Windows/src",
+				);
+				INFOPLIST_FILE = App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 0.6.1;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lc++",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.github.altarafiya.Sukut.browser;
+				PRODUCT_NAME = Sukut;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_OBJC_BRIDGING_HEADER = Engine/SukutFilter.h;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		161EAD40351E7EDD11247B4F = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B5971B0FD28DB930E2D8E876 /* Debug */,
+				F06E215F27542E62217BCA17 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		24358B0849E0B979AB8E2436 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0234D6CA64421AB5C189EDE3 /* Debug */,
+				567291E43656236A534E25A9 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+	};
+	rootObject = 82EAE6E056795139D54E8B87 /* Project object */;
+}
