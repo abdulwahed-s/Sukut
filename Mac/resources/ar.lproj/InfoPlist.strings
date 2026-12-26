@@ -1,0 +1,6 @@
+"CFBundleDisplayName" = "سُكوت";
+"NSAudioCaptureUsageDescription" = "يرشّح سُكوت الموسيقى من الصوت الذي يشغّله هذا الماك. يبقى الصوت على الجهاز.";
+
+
+"CFBundleName" = "سُكوت";
+"Video or sound" = "فيديو أو صوت";
