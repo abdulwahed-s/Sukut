@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sukut question page</title>
+<!-- Asks questions in a row, opens windows and tries other apps, as difficult websites do. -->
+<style>body{font:19px -apple-system,sans-serif;margin:20px}button,a{display:block;font:inherit;margin:0 0 18px;padding:12px}</style>
+<button onclick="let n = 0; for (let i = 1; i < 7; i++) n += confirm('Question ' + i) ? 1 : 0; document.getElementById('said').textContent = 'Yes ' + n">Ask six times</button>
+<a href="index.html?kind=file" target="_blank">New window</a>
+<a href="sms:+100000">Message link</a>
+<button onclick="location.href = 'sukut-unknown://x'">Jump to an app</button>
+<p id="said">Not asked</p>

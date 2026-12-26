@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sukut test page</title>
+<style>body{font:17px -apple-system,sans-serif;margin:20px}video,audio{width:100%;background:#222}</style>
+<h1 id="name"></h1><div id="box"></div>
+<script>
+// ?kind= chooses how the page plays the same sound, copying what real sites do.
+const q = new URLSearchParams(location.search), kind = q.get('kind') || 'webm', box = document.getElementById('box'), away = 'http://127.0.0.1:8766/';
+document.getElementById('name').textContent = kind; const M = window.ManagedMediaSource || window.MediaSource;
+const video = (tag = 'video') => { const v = document.createElement(tag); v.playsInline = true; v.controls = true; box.append(v); return v; };
+const stream = (type, file, size = 20000) => { const v = video(), m = new M(); v.disableRemotePlayback = true; m.addEventListener('sourceopen', async () => { const b = m.addSourceBuffer(type), d = await (await fetch(file)).arrayBuffer(); for (let i = 0; i < d.byteLength; i += size) { b.appendBuffer(d.slice(i, i + size)); await new Promise(r => b.addEventListener('updateend', r, { once: true })); } m.endOfStream(); }, { once: true }); if (window.ManagedMediaSource) v.srcObject = m; else v.src = URL.createObjectURL(m); return v; };
+const pages = {
+  webm: () => stream('audio/webm; codecs="opus"', 'tone.webm'), aac: () => stream('audio/mp4; codecs="mp4a.40.2"', 'tone-stream.mp4', 7000),
+  mixed: () => stream('video/mp4; codecs="avc1.42c00d,mp4a.40.2"'.replace('42c00d', q.get('avc') || '64000d'), 'video-stream.mp4', 50000), mp3stream: () => stream('audio/mpeg', 'tone.mp3', 9000),
+  file: () => { video().src = 'video.mp4'; }, late: () => { video().src = 'video-late-index.mp4'; }, away: () => { video().src = away + 'video.mp4'; }, mp3: () => { video('audio').src = 'tone.mp3'; }, awaymp3: () => { video('audio').src = away + 'tone.mp3'; },
+  blob: async () => { video().src = URL.createObjectURL(await (await fetch('video.mp4')).blob()); }, html: () => { box.innerHTML = '<video src="video.mp4" autoplay playsinline controls></video>'; }, detached: () => { window.sound = new Audio('tone.mp3'); },
+  webmfile: () => { video().src = 'tone.webm'; },
+  effects: () => { const v = video(); v.src = 'video.mp4'; const c = new AudioContext(); c.createMediaElementSource(v).connect(c.destination); c.resume(); },
+  synth: () => { const c = window.synth = new AudioContext(), g = c.createGain(); g.gain.value = 0.12; for (const f of [1000, 6000]) { const o = c.createOscillator(); o.frequency.value = f; o.connect(g); o.start(); } g.connect(c.destination); c.resume(); },
+  frame: () => { box.innerHTML = '<iframe src="?kind=file" style="width:100%;height:300px" allow="autoplay"></iframe>'; }
+};
+pages[kind]();
+</script>

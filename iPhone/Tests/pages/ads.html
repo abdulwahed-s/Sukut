@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ad test page</title>
+<style>body{font:17px -apple-system,sans-serif;margin:20px}.box{padding:20px;background:#ddd;margin:8px 0}</style>
+<h1>Ads</h1><p id="shown">This text must stay.</p><div class="box adsbygoogle" id="ad1">Ad</div><div class="box" id="div-gpt-ad-1">Ad</div><div class="box" id="normal">Not an ad</div>
+<script>
+// Real ad addresses, and a normal one that must still load.
+window.loaded = {}; for (const [name, url] of [['google', 'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js'], ['amazon', 'https://c.amazon-adsystem.com/aax2/apstag.js'], ['doubleclick', 'https://securepubads.g.doubleclick.net/tag/js/gpt.js'], ['normal', 'https://code.jquery.com/jquery-3.7.1.slim.min.js']]) {
+  const s = document.createElement('script'); s.src = url; s.onload = () => { loaded[name] = true; }; s.onerror = () => { loaded[name] = false; }; document.head.append(s); }
+</script>
