@@ -15,10 +15,18 @@ Windows/dist/
 Windows/deps/src/
 Windows/deps/cache/
 Windows/deps/nuget-*/
+Windows/deps/dependency-sources/
 Windows/local.build.json
 local.properties
 work/
 *.user
+xcuserdata/
+Mac/dist/
+*.dmg
+iPhone/Libraries/
+iPhone/results/
+iPhone/Tests/videos/*.mp4
+iPhone/Tests/videos/*.mov
 *.log
 *.dmp
 *.nettrace
@@ -60,6 +68,11 @@ work/
 Android/app/src/legacy/assets/
 Android/app/src/test/resources/
 Windows/src/sukut-ui/Assets/Phone/Sukut.apk.*
+Windows/assets/engine/
+Windows/src/model/AssetSeal.h
+Mac/companion/Sukut.apk*
+iPhone/App/Intro/Example.m4a
+iPhone/Tests/standin/
 
 # Diagnostic output
 tools/android-diagnostics/*-build/

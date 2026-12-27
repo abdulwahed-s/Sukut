@@ -1,0 +1,4 @@
+"NSPhotoLibraryUsageDescription" = "يعرض سُكوت مقاطعك ويشغّلها بعد إزالة الموسيقى. تبقى على هذا الـ iPhone.";
+"NSPhotoLibraryAddUsageDescription" = "يستطيع سُكوت حفظ نسخة مرشّحة من الفيديو في الصور.";
+"NSCameraUsageDescription" = "فقط عندما تختار التقاط صورة أو فيديو لموقع ما، مثلًا لرفعه إليه.";
+"NSMicrophoneUsageDescription" = "فقط لصوت الفيديو الذي تختار تسجيله لموقع ما.";

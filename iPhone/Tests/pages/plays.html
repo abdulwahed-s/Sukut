@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sukut playing page</title>
+<!-- A looping video that says what it does: position, pauses, full screen and how often the page was opened. -->
+<style>body{font:19px -apple-system,sans-serif;margin:20px}button{display:block;font:inherit;margin:14px 0;padding:12px}video{width:100%}</style>
+<video id="v" src="video.mp4" loop playsinline></video>
+<button onclick="v.play()">Play now</button>
+<button onclick="v.webkitEnterFullscreen()">Fill the screen</button>
+<p id="at">at 0</p><p id="did">nothing yet</p><p id="visits"></p><p id="presses">unmuted 0</p><p id="leak">original heard 0</p>
+<script>
+const v = document.getElementById('v'), did = document.getElementById('did'); let total = 0, last = 0, leak = 0;
+// Counts played seconds, also across the loop, and how long the page's own sound was not muted while Sukut is on (in ms).
+setInterval(() => { const step = v.currentTime >= last ? v.currentTime - last : v.currentTime; last = v.currentTime; if (!v.paused && step < 2) { total += step; }
+  document.getElementById('at').textContent = 'at ' + Math.floor(total); document.title = 'Sukut playing page'; }, 200);
+// Each time the player's own mute button is pressed, the page notes it.
+let presses = 0; window.addEventListener('volumechange', e => { if (e.isTrusted && !window.__sukut.reallyMuted(v)) document.getElementById('presses').textContent = 'unmuted ' + ++presses; }, true);
+let looked = performance.now(); setInterval(() => { const now = performance.now(), S = window.__sukut; if (S && S.on && !v.paused && !S.reallyMuted(v)) { leak += now - looked; document.getElementById('leak').textContent = 'original heard ' + Math.round(leak); } looked = now; }, 10);
+v.addEventListener('pause', () => did.textContent = 'paused at ' + Math.floor(total));
+v.addEventListener('webkitbeginfullscreen', () => did.textContent = 'full screen');
+v.addEventListener('webkitendfullscreen', () => did.textContent = 'left full screen at ' + Math.floor(total));
+const n = Number(localStorage.getItem('visits') || 0) + 1; localStorage.setItem('visits', n); document.getElementById('visits').textContent = 'visit ' + n;
+</script>

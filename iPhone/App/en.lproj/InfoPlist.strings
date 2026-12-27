@@ -1,0 +1,4 @@
+"NSPhotoLibraryUsageDescription" = "Sukut shows your videos and plays them with the music removed. They stay on this iPhone.";
+"NSPhotoLibraryAddUsageDescription" = "Sukut can save a filtered copy of a video to Photos.";
+"NSCameraUsageDescription" = "Only when you choose to take a photo or video for a website, for example to upload it.";
+"NSMicrophoneUsageDescription" = "Only for the sound of a video you choose to record for a website.";
