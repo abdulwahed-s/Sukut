@@ -62,6 +62,11 @@ Choose English or Arabic, light or dark themes, and your app icon. Windows and L
 
 The GitHub APK and Google Play app have different signatures. Uninstall one before switching to the other.
 
+## Contributors
+
+- [@abdulwahed-s](https://github.com/abdulwahed-s): the [iPhone](iPhone/README.md) and [Mac](Mac/README.md) apps.
+- [Abdurrahman, @QuantumPixelNomad](https://github.com/QuantumPixelNomad): found the cause of the [Android 12 and 13 problem](https://github.com/altarafiyah/Sukut/issues/1), suggested the fix and tested it, and reported an [Ubuntu package problem](https://github.com/altarafiyah/Sukut/issues/2).
+
 ## Support
 
 [What's new](CHANGELOG.md) · [Report a problem](https://github.com/altarafiyah/Sukut/issues/new/choose) · [Privacy](https://altarafiyah.github.io/Sukut/privacy.html)

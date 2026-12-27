@@ -83,6 +83,11 @@ sudo snap install sukut
 
 يختلف توقيع ملف APK من GitHub عن توقيع نسخة جوجل بلاي. أزل النسخة المثبتة قبل الانتقال إلى الأخرى.
 
+## المساهمون
+
+- [abdulwahed-s](https://github.com/abdulwahed-s): تطبيقا [آيفون](iPhone/README.md) و[ماك](Mac/README.md).
+- [عبدالرحمن، QuantumPixelNomad](https://github.com/QuantumPixelNomad): اكتشاف سبب [مشكلة أندرويد 12 و13](https://github.com/altarafiyah/Sukut/issues/1) واقتراح الحل واختباره، والإبلاغ عن [مشكلة في حزمة أوبونتو](https://github.com/altarafiyah/Sukut/issues/2).
+
 ## الدعم
 
 [المستجدات](CHANGELOG.md) · [الإبلاغ عن مشكلة](https://github.com/altarafiyah/Sukut/issues/new/choose) · [الخصوصية](https://altarafiyah.github.io/Sukut/privacy.html#ar)
