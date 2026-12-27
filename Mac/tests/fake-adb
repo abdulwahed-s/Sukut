@@ -1,0 +1,130 @@
+#!/bin/bash
+# A stand-in for adb with simulated phones. Never calls the real one.
+#   fake-adb --test    runs PhoneFlowTest in the preview app from ui-dev.sh
+# By hand, set SUKUT_ADB to this file and SUKUT_FAKE_DIR to a folder whose "state" file names a scenario.
+set -eu
+root=$(cd "$(dirname "$0")/../.." && pwd)
+if [[ ${1:-} == --test ]]; then
+    cd "$root"
+    # Run the shell fixture in a private temporary folder outside protected user folders.
+    SUKUT_FAKE_DIR=$(mktemp -d /private/tmp/sukut-phone.XXXXXX)
+    export SUKUT_ADB="$SUKUT_FAKE_DIR/fake-adb"
+    cp "$root/Mac/tests/fake-adb" "$SUKUT_ADB"
+    export SUKUT_FAKE_DIR
+    args=(-setupSeen YES -startFiltering NO -page phone -previewState off -adbPath "" -compact NO)
+    app="$root/Mac/build/ui/Sukut.app"
+    echo none > "$SUKUT_FAKE_DIR/state"
+    open -g -n "$app" --env "SUKUT_ADB=$SUKUT_ADB" --env "SUKUT_FAKE_DIR=$SUKUT_FAKE_DIR" --args "${args[@]}" -phoneTest YES -AppleLanguages "(en)"
+    for (( i=0; i<180; i++ )); do
+        if [[ -s $SUKUT_FAKE_DIR/result ]]; then
+            cat "$SUKUT_FAKE_DIR/result"
+            grep -q '^PASS' "$SUKUT_FAKE_DIR/result"
+            exit
+        fi
+        sleep 1
+    done
+    echo "Phone test did not finish." >&2
+    exit 1
+fi
+
+dir=${SUKUT_FAKE_DIR:?Missing fixture directory}
+state=$(cat "$dir/state")
+# Record command categories only. Never store arguments, paths or identifiers.
+record() { echo "$1" >> "$dir/events"; }
+change() { echo "$1" > "$dir/state"; }
+if [[ "$*" == "devices -l" ]]; then
+    record scan
+    echo "List of devices attached"
+    case $state in
+        none) ;;
+        offline|unauthorized) echo "demo0001 $state usb:1-1 transport_id:1" ;;
+        multiple) echo "demo0001 device model:Pixel_8"; echo "demo0002 device model:Galaxy_S21" ;;
+        twins) echo "demo0001 device model:Pixel_8"; echo "demo0002 device model:Pixel_8" ;;
+        duplicate) echo "demo0001 device model:Pixel_8"; echo "demo0001 device model:Galaxy_S21" ;;
+        changed) echo "demo0001 device model:Galaxy_S21" ;;
+        replacement) echo "demo0002 device model:Galaxy_S21" ;;
+        denied) echo "demo0001 no permissions" ;;
+        broken) echo "adb: failed to start daemon" >&2; exit 1 ;;
+        *) echo "demo0001 device usb:1-1 model:Pixel_8 device:shiba transport_id:1" ;;
+    esac
+    exit 0
+fi
+[[ $1 == -s && $state != none ]] || exit 1
+if [[ $2 == demo0002 && ( $state == multiple || $state == replacement ) ]]; then
+    state=second
+elif [[ $2 != demo0001 || $state == replacement ]]; then
+    echo "adb: device not found" >&2
+    exit 1
+fi
+shift 2
+case "$*" in
+    "shell getprop")
+        if [[ $state == locked ]]; then echo "Error: User is locked" >&2; exit 1; fi
+        if [[ $state == second ]]; then echo "[ro.product.model]: [Galaxy S21]"
+        else echo "[ro.product.model]: [Pixel 8]"; fi
+        echo "[ro.build.version.release]: [16]" ;;
+    "shell dumpsys package com.altarafiyah.sukut")
+        case $state in
+            missing|usb|abi|restricted|playdisabled|playerror) echo "Unable to find package: com.altarafiyah.sukut" ;;
+            old|signature) echo "versionCode=89 minSdk=28"; echo "versionName=0.5.9" ;;
+            obsolete) echo "versionCode=48"; echo "versionName=0.4.0" ;;
+            upgrade) echo "versionCode=103 minSdk=28"; echo "versionName=0.6.0" ;;
+            newer) echo "versionCode=110"; echo "versionName=0.6.2" ;;
+            *) echo "versionCode=104 minSdk=28"; echo "versionName=0.6.1" ;;
+        esac ;;
+    "shell am get-current-user")
+        if [[ $state == baduser ]]; then echo "unknown"; else echo 10; fi ;;
+    "shell am get-started-user-state 10")
+        if [[ $state == restarted ]]; then echo RUNNING_LOCKED; else echo RUNNING_UNLOCKED; fi ;;
+    "shell pm path --user 10 com.android.vending")
+        record playcheck
+        case $state in usb|abi|signature|restricted|upgrade|current|newer) exit 1 ;; esac
+        echo "package:/system/priv-app/Phonesky/base.apk" ;;
+    "shell am start --user 10 -a android.intent.action.VIEW -d market://details?id=com.altarafiyah.sukut -p com.android.vending")
+        if [[ $state == playdisabled ]]; then echo "Error: Activity not started, unable to resolve Intent"; exit 1; fi
+        if [[ $state == playerror ]]; then echo "Error: User is locked"; exit 1; fi
+        record play; echo "Starting: Intent" ;;
+    "shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n com.altarafiyah.sukut/com.osama.cleanwave.MainActivity")
+        record open; echo "Status: ok" ;;
+    "shell content call --user 10 --uri content://com.altarafiyah.sukut.worker --method status")
+        case $state in
+            ready|second|limited) echo "Result: Bundle[{state=READY, protocol=1, version=104, pid=223}]" ;;
+            stale) echo "Result: Bundle[{state=READY, protocol=1, version=89, pid=223}]" ;;
+            *) echo "Result: Bundle[{state=INACTIVE}]" ;;
+        esac ;;
+    "shell content call --user 10 --uri content://com.altarafiyah.sukut.worker --method deactivate")
+        record stop; change connected; echo "Result: Bundle[{state=INACTIVE}]" ;;
+    "shell pm grant --user 10 com.altarafiyah.sukut android.permission.WRITE_SECURE_SETTINGS")
+        record grant; [[ $state != limited ]] ;;
+    "shell content call --user 10 --uri content://com.altarafiyah.sukut.worker --method computer-setup")
+        record shortcut; echo "Result: Bundle[{state=COMPUTER_SETUP_READY}]" ;;
+    "push "*/activate-worker.sh" /data/local/tmp/sukut-activate-worker.sh")
+        record push; [[ $2 == */activate-worker.sh ]] || exit 1
+        case $state in
+            disconnect) change none; exit 1 ;;
+            timeout) exec sleep 25 ;;
+            failure) echo "push failed" >&2; exit 1 ;;
+        esac ;;
+    "shell sh /data/local/tmp/sukut-activate-worker.sh 10")
+        record launch
+        case $state in
+            slow) sleep 2; change ready ;;
+            refused) change limited ;;
+            stalled) ;;
+            *) change ready ;;
+        esac
+        echo "SUKUT_WORKER_LAUNCHED user=10" ;;
+    "shell tail -c 6000 "*) echo "No response" ;;
+    "install "*/Sukut.apk)
+        record install
+        case $state in
+            abi) echo "Failure [INSTALL_FAILED_NO_MATCHING_ABIS]"; exit 1 ;;
+            restricted) echo "Failure [INSTALL_FAILED_USER_RESTRICTED]"; exit 1 ;;
+            signature) echo "Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE]"; exit 1 ;;
+            usb) [[ $# == 2 && $2 == */Sukut.apk ]] || exit 1 ;;
+            upgrade) [[ $# == 3 && $2 == -r && $3 == */Sukut.apk ]] || exit 1 ;;
+            *) exit 1 ;;
+        esac
+        change connected; echo Success ;;
+    *) record unexpected; exit 1 ;;
+esac
