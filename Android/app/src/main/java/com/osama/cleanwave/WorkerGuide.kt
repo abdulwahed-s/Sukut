@@ -100,6 +100,49 @@ internal object WorkerGuide {
             content.addView(ui.button(id,icon,if(primary)MobileUi.Tone.FILLED else MobileUi.Tone.TONAL,click).apply {this.tag=tag},LinearLayout.LayoutParams(-1,-2).apply {bottomMargin=ui.dp(12)})
         }
         private fun picture(p:GuidePictures.Picture) {content.addView(GuidePictures.button(activity,p),LinearLayout.LayoutParams(-1,-2).apply {topMargin=ui.dp(8);bottomMargin=ui.dp(14)})}
+        /** A wide card with a picture from the activation video. The picture and link follow the app's language. */
+        private fun video() {
+            val white = android.graphics.Color.WHITE
+            content.addView(FrameLayout(activity).apply {
+                tag = "guide_phone_video"
+                background = ui.rounded(0xFF0F3557.toInt(), 20)
+                clipToOutline = true
+                foreground = android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf(0x33FFFFFF), null, ui.rounded(white, 20))
+                isClickable = true; isFocusable = true
+                accessibilityDelegate = ButtonRole
+                contentDescription = activity.getString(R.string.watch_phone_tutorial)
+                // The picture fills the card but never decides its height; the text does.
+                addView(object : android.widget.ImageView(activity) {
+                    override fun onMeasure(width: Int, height: Int) = setMeasuredDimension(
+                        View.MeasureSpec.getSize(width),
+                        if (View.MeasureSpec.getMode(height) == View.MeasureSpec.EXACTLY) View.MeasureSpec.getSize(height) else 0)
+                }.apply {
+                    setImageResource(R.drawable.activation_video)
+                    scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }, FrameLayout.LayoutParams(-1, -1))
+                // The text keeps to its own half, clear of the phone in the picture.
+                addView(LinearLayout(activity).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    minimumHeight = ui.dp(136)
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    addView(LinearLayout(activity).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPaddingRelative(ui.dp(18), ui.dp(16), ui.dp(8), ui.dp(16))
+                        addView(ui.icon(R.drawable.ic_play, 0xFF0F3557.toInt(), 40).apply {
+                            background = ui.circle(white)
+                            setPadding(ui.dp(9), ui.dp(9), ui.dp(9), ui.dp(9))
+                        }, LinearLayout.LayoutParams(ui.dp(40), ui.dp(40)))
+                        addView(ui.text(R.string.watch_phone_tutorial, 17f, true, white),
+                            LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(12) })
+                    }, LinearLayout.LayoutParams(0, -2, 58f))
+                    addView(View(activity), LinearLayout.LayoutParams(0, 1, 42f))
+                }, FrameLayout.LayoutParams(-1, -2))
+                ui.springPress(this)
+                setOnClickListener { ui.tap(this); AudioTools.website(activity, ReleaseLinks.activationVideo(ui.arabic)) }
+            }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(12) })
+        }
         private fun openSettings() {runCatching {activity.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))}.onFailure {AudioTools.openAboutPhone(activity)}}
         private fun instruction(heading:Int,detail:Int,icon:Int,color:Int=ui.accent,number:Int?=null) {
             val headingText = activity.getString(heading)
@@ -176,16 +219,7 @@ internal object WorkerGuide {
                     else -> phoneStep()
                 }
                 if (method == PHONE && !WorkerConnection.ready && !LocalActivationState.busy) {
-                    content.addView(ui.button(R.string.watch_phone_tutorial, R.drawable.ic_tutorial_video, MobileUi.Tone.FILLED) {
-                        AudioTools.website(activity, ReleaseLinks.PHONE_TUTORIAL)
-                    }.apply {
-                        tag = "guide_phone_video"
-                        // A calm video red, so it does not look like another step of the guide.
-                        setTextColor(android.graphics.Color.WHITE)
-                        compoundDrawableTintList = null
-                        background = android.graphics.drawable.RippleDrawable(
-                            android.content.res.ColorStateList.valueOf(0x33FFFFFF), ui.rounded(0xFFB9474A.toInt(), 18), ui.rounded(android.graphics.Color.WHITE, 18))
-                    }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(12) })
+                    video()
                 }
             }
             SukutTypography.apply(content)

@@ -42,8 +42,7 @@ public sealed partial class ShellView : UserControl
         {
             var source = _sources.Find(x => x.Id == _preferences.Source);
             var capture = _captures.Find(x => x.Id == _preferences.Capture);
-            return source != null && capture != null &&
-                string.Equals(source.SukutCableAdapter, capture.SukutCableAdapter, StringComparison.OrdinalIgnoreCase);
+            return source != null && capture != null && CableChoice.Pair(source, capture);
         }
     }
     private Endpoint? SelectedOutput => _outputs.Find(x => x.Id == _preferences.Output);
@@ -65,8 +64,9 @@ public sealed partial class ShellView : UserControl
         _preferences = _preferences.Copy();
         _selectedMode = _preferences.PreferredMode;
         _settings = new SettingsStore(_settingsFile);
-        _settings.Failed += error => DispatcherQueue.TryEnqueue(() => Error(error.Message));
+        _settings.Failed += error => DispatcherQueue.TryEnqueue(() => Note(L("Couldn’t save your settings.", "تعذّر حفظ إعداداتك.")));
         InitializeComponent();
+        _noteTimer.Tick += (_, _) => CloseNote();
         _tintTimer.Tick+=(_,_)=>SaveAppearance();
         _window.Activated += (_,e)=> { if(e.WindowActivationState==WindowActivationState.Deactivated)_mixClicks.ResetClicks(); };
         _restartTimer.Tick += async (_, _) => await RunAutomaticRestart();
@@ -158,7 +158,7 @@ public sealed partial class ShellView : UserControl
     private async Task<bool> SaveNow()
     {
         try { await _settings.Flush(_preferences); return true; }
-        catch (Exception error) { Error(error.Message); return false; }
+        catch (Exception) { Note(L("Couldn’t save your settings.", "تعذّر حفظ إعداداتك.")); return false; }
     }
 
     private void ApplyAppIcon(string mark, string color)
@@ -286,16 +286,10 @@ public sealed partial class ShellView : UserControl
 
         ThemeChoice.SelectedIndex = _preferences.Theme == "light" ? 1 : _preferences.Theme == "dark" ? 2 : 0;
         TraySwitch.IsOn = _preferences.CloseToTray; TraySwitch.OnContent = L("On", "تشغيل"); TraySwitch.OffContent = L("Off", "إيقاف");
-        AdvancedHeader.Text = L("Advanced audio routing", "توجيه الصوت المتقدم");
-        AutomationProperties.SetName(AdvancedSection, AdvancedHeader.Text);
-        InputCard.Text = L("Virtual input", "الإدخال الافتراضي"); CaptureCard.Text = L("Audio capture", "التقاط الصوت");
-        RefreshLabel.Text = L("Refresh devices", "تحديث الأجهزة");
+        RenderAdvancedRouting();
         RenderBufferingSettings();
-        InputChoice.ItemsSource = _sources; InputChoice.SelectedItem = _sources.Find(x => x.Id == _preferences.Source);
-        CaptureChoice.ItemsSource = _captures; CaptureChoice.SelectedItem = _captures.Find(x => x.Id == _preferences.Capture);
         AutomationProperties.SetName(LanguageChoice, (string)LanguageCard.Header); AutomationProperties.SetName(ThemeChoice, (string)ThemeCard.Header);
         AutomationProperties.SetName(TraySwitch, (string)TrayCard.Header);
-        AutomationProperties.SetName(InputChoice, InputCard.Text); AutomationProperties.SetName(CaptureChoice, CaptureCard.Text);
         _applying = previous;
         SetEnabled(true);
     }
@@ -414,7 +408,13 @@ public sealed partial class ShellView : UserControl
             if (GainSwitch != null) GainSwitch.IsEnabled = enabled && !_gainBusy;
         }
         bool modesEnabled = enabled;
-        if (RestartErrorButton != null) RestartErrorButton.IsEnabled = enabled && _mode != 0;
+        if (ProblemRound != null)
+        {
+            // Some answers do not need the engine, such as opening Windows' sound settings.
+            bool answer = enabled || !_command && _problem is not (AudioProblemKind.Cable or AudioProblemKind.Other or AudioProblemKind.SourceReopen);
+            ProblemRound.IsEnabled = ProblemAction.IsEnabled = answer;
+        }
+        if (AutomaticSwitch != null) AutomaticSwitch.IsEnabled = enabled;
         if (RestartOverloadButton != null) RestartOverloadButton.IsEnabled = enabled && _mode != 0;
         if (OptimizedBackgroundSlider != null) OptimizedBackgroundSlider.IsEnabled = enabled;
         foreach(var slider in _advancedSliders) slider.IsEnabled = enabled;
@@ -447,29 +447,6 @@ public sealed partial class ShellView : UserControl
         RefreshHomeAppearance();
     }
 
-    private string ErrorText(string raw) => !Arabic ? raw : raw switch
-    {
-        "close the CleanWave preview before starting Sukut" => "أغلق نافذة CleanWave قبل تشغيل سُكوت.",
-        "selected source app is no longer running" => "التطبيق المصدر لم يعد يعمل.",
-        "reopen the source app to restore its audio route" => "أعد فتح التطبيق المصدر لاستعادة مسار صوته.",
-        "bridge is still stopping" => "جارٍ إيقاف الصوت، انتظر قليلًا.", "audio engine is preparing" => "جارٍ تجهيز محرك الصوت.",
-        "audio route is still switching" => "جارٍ تبديل مسار الصوت.", _ => raw
-    };
-    private void Error(string message)
-    {
-        if (_rawError == message) return;
-        _rawError = message; _errorOpen = true;
-        if (!_setupVisible && _page != 0) Navigate(0);
-        RenderError(); Status("Attention");
-    }
-    private void RenderError()
-    {
-        if (RestartErrorButton != null) RestartErrorButton.Content = L("Restart audio", "إعادة تشغيل الصوت");
-        foreach (var bar in new[] { ErrorBar, SetupErrorBar })
-            if (bar != null) { bar.Title = L("Attention", "تنبيه"); bar.Message = ErrorText(_rawError); bar.Visibility = _errorOpen ? Visibility.Visible : Visibility.Collapsed; bar.IsOpen = _errorOpen; }
-    }
-    private void ErrorBar_Closed(InfoBar sender, InfoBarClosedEventArgs args) { _errorOpen = false; sender.Visibility = Visibility.Collapsed; }
-
     private async Task Poll(bool force = false)
     {
         if (_polling || _command || _quitting || !force && !_visible && _mode == 0) return;
@@ -484,32 +461,42 @@ public sealed partial class ShellView : UserControl
                 _mode = _state.Mode; CancelAutomaticRestart(); SyncModeSelection();
             }
             _initialized = _state.Initialized != 0; _setupScanned = _state.Busy == 0;
+            uint sourceBefore = _preferences.SourcePid;
             if (!_command && _hostSettings.TryAdopt(_state, _preferences))
             {
+                if (_preferences.SourcePid != sourceBefore)
+                {
+                    uint now = _preferences.SourcePid;
+                    _preferences.SourcePid = sourceBefore;
+                    // The tray found the chosen app closed when Sukut was switched on from there.
+                    if (now == 0 && SourceEnded) { ForgetClosedSource(); if (_mode != 0) MentionClosedSource(); }
+                    else { RememberSource(now, _apps.Find(x => x.Pid == now)?.Name ?? SourceAppDiscovery.NameOf(now)); _preferences.ClosedSource = ""; }
+                }
                 CancelAutomaticRestart();
                 Save();
                 RenderEngineRow(); RenderBufferingSettings(); RenderSourceAppChoices(); RenderModeDetails(_selectedMode);
             }
-            UpdateEndpoints(_state); SetEnabled();
+            UpdateEndpoints(_state); ReviewProblem(); SetEnabled();
             // The host owns a device/tray switch even while the window is open.
             // Do not launch a competing recovery while that command is running.
             if (_state.HostCommand != 0) { Status("Preparing"); return; }
             ObserveRecovery(_state);
-            if (_state.Error == "selected source app is no longer running" && _state.Busy == 0 && _state.State == 0 && _state.PipelineActive == 0)
+            // A closing app reaches the engine as one of several faults, so the app itself is asked.
+            if (_state.Busy == 0 && (_mode != 0 && SourceEnded ||
+                _state.Error == "selected source app is no longer running" && _state.State == 0 && _state.PipelineActive == 0))
             {
-                // Closing the chosen source ends that session, not Sukut.
-                // Do not silently start filtering other apps. The next explicit
-                // mode click can use All system audio, or another app under Playback.
+                // Closing the chosen source switches Sukut off, without a warning and
+                // without filtering other apps. The next start uses all system audio
+                // and says so.
                 if (_preferences.SourcePid != 0 || _mode != 0)
                 {
-                    CancelAutomaticRestart(); _preferences.SourcePid = 0;
-                    Save();
+                    CancelAutomaticRestart(); ForgetClosedSource();
                     // Apply normal OFF too, so the selected physical output
                     // remains the playback device after the source disappears.
                     await ChangeMode(0, force: true);
                     if (SettingsPanel != null) RenderSettings();
                 }
-                Error(L("Source app closed. Select a mode for all system audio, or choose a different audio source under Playback.", "أُغلق التطبيق المصدر. اختر وضعًا لصوت النظام بالكامل، أو اختر مصدرًا آخر ضمن التشغيل."));
+                if (!_errorOpen) Status("Off");
             }
             else if (!string.IsNullOrWhiteSpace(_state.Error)) AudioFault(_state.Error);
             else if (_mode != 0 && _state.Busy == 0 && (_state.State != 1 || _state.PipelineActive == 0 || _state.ControllerAgeMs > 5000))
@@ -539,31 +526,22 @@ public sealed partial class ShellView : UserControl
         {
             var a = _endpoints[index]; var b = state.Endpoints[index];
             same = a.Id == b.Id && a.Name == b.Name && a.Flow == b.Flow && a.Virtual == b.Virtual
-                && a.DefaultMultimedia == b.DefaultMultimedia && a.SukutCableAdapter == b.SukutCableAdapter;
+                && a.DefaultMultimedia == b.DefaultMultimedia && a.SukutCableAdapter == b.SukutCableAdapter && a.Cable == b.Cable;
         }
         if (same) return;
         _endpoints = state.Endpoints; _outputs = []; _sources = []; _captures = [];
         foreach (var endpoint in _endpoints)
             if (endpoint.Flow == 1 && endpoint.Virtual == 0) _outputs.Add(endpoint);
-            else if (endpoint.Flow == 1 && endpoint.Virtual != 0) _sources.Add(endpoint);
-            else if (endpoint.Flow == 0 && endpoint.Virtual != 0) _captures.Add(endpoint);
+            else if (endpoint.Flow == 1 && endpoint.Cable.Length > 0) _sources.Add(endpoint);
+            else if (endpoint.Flow == 0 && endpoint.Cable.Length > 0) _captures.Add(endpoint);
         var output = _outputs.Find(x => x.Id == _preferences.Output)
             ?? _outputs.Find(x => x.Id == state.Output)
             ?? _outputs.Find(x => x.DefaultMultimedia != 0)
             ?? _outputs.FirstOrDefault();
-        bool Matches(Endpoint sourceEndpoint, Endpoint captureEndpoint) =>
-            string.Equals(sourceEndpoint.SukutCableAdapter, captureEndpoint.SukutCableAdapter, StringComparison.OrdinalIgnoreCase);
-        var usableSources = _sources.Where(x => _captures.Exists(y => Matches(x, y))).ToList();
-        var source = usableSources.Find(x => x.Id == _preferences.Source)
-            ?? usableSources.Find(x => x.Id == state.Source)
-            ?? usableSources.Find(x => x.SukutCableAdapter.Length > 0)
-            ?? usableSources.Find(x => x.Name.StartsWith("CABLE Input", StringComparison.OrdinalIgnoreCase))
-            ?? usableSources.FirstOrDefault();
-        var captures = source == null ? [] : _captures.Where(x => Matches(source, x)).ToList();
-        var capture = captures.Find(x => x.Id == _preferences.Capture)
-            ?? captures.Find(x => x.Id == state.Capture)
-            ?? captures.Find(x => x.Name.StartsWith("CABLE Output", StringComparison.OrdinalIgnoreCase))
-            ?? captures.FirstOrDefault();
+        // A cable that an older version saved wrongly is corrected here. While the
+        // right one is still missing, nothing is chosen and nothing is saved.
+        var pair = CableChoice.Choose(_endpoints, _preferences.Source, _preferences.Capture);
+        Endpoint? source = pair?.Source, capture = pair?.Capture;
         bool dirty = output != null && output.Id != _preferences.Output || source != null && source.Id != _preferences.Source || capture != null && capture.Id != _preferences.Capture;
         if (output != null && state.HostCommand == 0) _preferences.Output = output.Id; if (source != null) _preferences.Source = source.Id; if (capture != null) _preferences.Capture = capture.Id;
         if (dirty) Save();
@@ -579,6 +557,8 @@ public sealed partial class ShellView : UserControl
         var apps = SourceAppDiscovery.Merge(await _engine.Apps(), await windows, await processes, _preferences.SourcePid);
         await _sourceAppIcons.Populate(apps);
         if (_quitting) return;
+        // It was closed while Sukut was off: the list shows what will really be filtered.
+        if (_mode == 0 && !_command && SourceEnded) ForgetClosedSource();
         _apps = apps; _apps.Insert(0, new SourceApp { Name = L("All system audio", "صوت النظام بالكامل") });
         RenderSourceAppChoices();
         
@@ -602,24 +582,34 @@ public sealed partial class ShellView : UserControl
         if (_command || !_initialized) return false;
         if (_mode == mode && !force) { SyncModeSelection(); return true; }
         if (!automatic && (mode == 0 || mode != _mode || restart)) CancelAutomaticRestart();
+        if (mode != 0 && SourceEnded) ForgetClosedSource();
         if (mode != 0 && !ModeSetupReady)
         {
-            ShowSetup(); SyncModeSelection();
+            if (_preferences.SetupCompleted) ShowProblem(CableReady ? AudioProblemKind.Output : AudioProblem.OfCable(_state?.CableState ?? ""), "");
+            else ShowSetup();
+            SyncModeSelection();
             return false;
         }
         if (mode != 0 && UsingSukutCable && _preferences.SourcePid == 0)
         {
-            Error(L("Choose a Source app to test Sukut Virtual Cable. All system audio requires VB-CABLE in this beta.",
-                "اختر تطبيقًا مصدرًا لتجربة وصلة سُكوت. صوت النظام بالكامل يتطلب VB-CABLE في هذه النسخة."));
+            ShowProblem(AudioProblemKind.SourceNeeded, "");
             SyncModeSelection();
             return false;
         }
-        _command = true; _poll.Stop(); SetEnabled(); _rawError = ""; _errorOpen = false; RenderError(); Status(automatic ? "Reconnecting" : "Preparing");
+        _command = true; _poll.Stop(); SetEnabled(); ClearProblem(); Status(automatic ? "Reconnecting" : "Preparing");
         bool success = false;
         try
         {
             if (!await SaveNow()) return false;
-            await _engine.Select(mode, _preferences.Source, _preferences.Capture, _preferences.Output, _preferences.SourcePid, Math.Clamp(_preferences.Buffering, 0, 4), _preferences.CableVolumeDisabledConfirmed, _preferences.OptimizedBackgroundDb, restart,_preferences.AdvancedOptimized,_preferences.AdvancedVoiceDb,_preferences.AdvancedMusicDb,_preferences.AdvancedBackgroundDb,_preferences.CpuSavings);
+            Task Select() => _engine.Select(mode, _preferences.Source, _preferences.Capture, _preferences.Output, _preferences.SourcePid, Math.Clamp(_preferences.Buffering, 0, 4), _preferences.CableVolumeDisabledConfirmed, _preferences.OptimizedBackgroundDb, restart,_preferences.AdvancedOptimized,_preferences.AdvancedVoiceDb,_preferences.AdvancedMusicDb,_preferences.AdvancedBackgroundDb,_preferences.CpuSavings);
+            try { await Select(); }
+            catch (Exception error) when (mode != 0 && !_quitting && AudioProblem.IsCableFault(error.Message))
+            {
+                // The cable moved or came back. Look once more and try the right pair
+                // a single time; only a second failure becomes a message.
+                if (!await LookForCable()) throw;
+                await SaveNow(); await Select();
+            }
             _mode = mode; success = true;
         }
         catch (Exception error) { if (_quitting) RecordShutdownError(error.Message); else if (automatic) _automaticFailure = error.Message; else Error(error.Message); }
@@ -631,6 +621,7 @@ public sealed partial class ShellView : UserControl
                 SyncModeSelection();
                 if (!automatic) await Poll(force: true);
                 if (_backgroundCommitPending) await ApplyCommittedBackground();
+                if (success && mode != 0) MentionClosedSource();
             }
         }
         return success;
@@ -694,14 +685,6 @@ public sealed partial class ShellView : UserControl
         ToolTipService.SetToolTip(OutputPicker, OutputValue.Text);
         AutomationProperties.SetName(OutputPicker, OutputLabel.Text+", "+OutputValue.Text);
     }
-    private async void Route_Changed(object sender, SelectionChangedEventArgs args)
-    {
-        if (_applying) return;
-        bool dirty = false;
-        if (InputChoice?.SelectedItem is Endpoint source && source.Id != _preferences.Source) { _preferences.Source = source.Id; dirty = true; }
-        if (CaptureChoice?.SelectedItem is Endpoint capture && capture.Id != _preferences.Capture) { _preferences.Capture = capture.Id; dirty = true; }
-        if (!dirty) return; Save(); if (_mode != 0) await ChangeMode(_mode, true);
-    }
     private void Language_Changed(object sender, SelectionChangedEventArgs args)
     {
         if (_applying || LanguageChoice == null || LanguageChoice.SelectedIndex<0) return;
@@ -738,8 +721,8 @@ public sealed partial class ShellView : UserControl
     }
     private async void Refresh_Click(object sender, RoutedEventArgs args)
     {
-        try { await _engine.Refresh(); _endpoints = []; await LoadApps(); await Poll(); }
-        catch (Exception error) { Error(error.Message); }
+        try { await _engine.Refresh(); _endpoints = []; await LoadApps(); await Poll(); RenderSettings(); }
+        catch (Exception) { Note(DevicesNotRead); }
     }
 
     private void UpdatePoll()

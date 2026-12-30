@@ -47,7 +47,7 @@ public sealed partial class ShellView
             if (_startup == StartupState.BlockedByUser)
                 await Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:startupapps"));
         }
-        catch (Exception) { Error(L("Couldn’t change the startup setting.", "تعذّر تغيير إعداد بدء التشغيل.")); }
+        catch (Exception) { Note(L("Couldn’t change the startup setting.", "تعذّر تغيير إعداد بدء التشغيل.")); }
         finally { _startupBusy = false; if (!_quitting) RenderStartup(); }
     }
 }

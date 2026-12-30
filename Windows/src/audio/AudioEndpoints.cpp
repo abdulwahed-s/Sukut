@@ -166,6 +166,26 @@ bool IsVirtualCableEndpoint(const EndpointInfo& endpoint) {
   return endpoint.sukut_cable || Lower(endpoint.name).find(L"vb-audio") != std::wstring::npos;
 }
 
+bool IsUsableCableEndpoint(const EndpointInfo& endpoint) {
+  if (endpoint.sukut_cable) return true;
+  const auto name = Lower(endpoint.name);
+  return name.find(L"vb-audio") != std::wstring::npos &&
+      name.find(endpoint.flow == EndpointFlow::Render ? L"cable input" : L"cable output") != std::wstring::npos;
+}
+
+const char* CableState(const std::vector<EndpointInfo>& endpoints) {
+  bool input_off = false, output_off = false;
+  for (const auto& e : endpoints) {
+    if (!IsUsableCableEndpoint(e)) continue;
+    if (e.state == DEVICE_STATE_DISABLED) (e.flow == EndpointFlow::Render ? input_off : output_off) = true;
+    if (e.flow != EndpointFlow::Render || e.state != DEVICE_STATE_ACTIVE || !e.error.empty() || e.adapter_instance_id.empty()) continue;
+    for (const auto& c : endpoints)
+      if (c.flow == EndpointFlow::Capture && c.state == DEVICE_STATE_ACTIVE && c.error.empty() && IsUsableCableEndpoint(c) &&
+          c.sukut_cable == e.sukut_cable && Lower(c.adapter_instance_id) == Lower(e.adapter_instance_id)) return "ready";
+  }
+  return input_off ? "input-off" : output_off ? "output-off" : "missing";
+}
+
 void ValidateAudioRoute(const AudioRoute& route, const std::vector<EndpointInfo>& endpoints) {
   const auto find = [&](const std::wstring& id, EndpointFlow flow, const char* label) -> const EndpointInfo& {
     const auto it = std::find_if(endpoints.begin(), endpoints.end(), [&](const auto& e) { return e.id == id; });
@@ -179,13 +199,7 @@ void ValidateAudioRoute(const AudioRoute& route, const std::vector<EndpointInfo>
   const auto& capture = find(route.capture_id, EndpointFlow::Capture, "VB-CABLE output");
   const auto& output = find(route.physical_render_id, EndpointFlow::Render, "Selected audio output");
   if (source.id == output.id || capture.id == output.id) throw std::runtime_error("feedback route rejected");
-  const auto source_name = Lower(source.name), capture_name = Lower(capture.name);
-  const bool vb_pair = !source.sukut_cable && !capture.sukut_cable &&
-      source_name.find(L"cable input") != std::wstring::npos &&
-      capture_name.find(L"cable output") != std::wstring::npos &&
-      source_name.find(L"vb-audio") != std::wstring::npos &&
-      capture_name.find(L"vb-audio") != std::wstring::npos;
-  if (!(source.sukut_cable && capture.sukut_cable) && !vb_pair)
+  if (source.sukut_cable != capture.sukut_cable || !IsUsableCableEndpoint(source) || !IsUsableCableEndpoint(capture))
     throw std::runtime_error("unverified virtual pair; choose both endpoints from Sukut Virtual Cable or VB-CABLE");
   if (source.adapter_instance_id.empty() || capture.adapter_instance_id.empty() ||
       Lower(source.adapter_instance_id) != Lower(capture.adapter_instance_id)) {

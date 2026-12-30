@@ -32,7 +32,7 @@ public sealed partial class ShellView
         }
         if (_audioRestart.Request(Environment.TickCount64))
         {
-            _rawError = ""; _errorOpen = false; RenderError();
+            ClearProblem();
             _overloadTipOpen = false; RenderOverloadTip();
             Status("Reconnecting");
             _restartTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(1, _audioRestart.DueAt!.Value - Environment.TickCount64));
@@ -42,7 +42,7 @@ public sealed partial class ShellView
         {
             _overloadTipOpen = true; RenderOverloadTip(); Status("Recovering");
         }
-        else Error(message + L(" Automatic restart failed after 3 attempts.", " لم تنجح إعادة التشغيل التلقائية بعد 3 محاولات."));
+        else Error(message + " Automatic restart failed after 3 attempts.");
     }
 
     private async Task RunAutomaticRestart()

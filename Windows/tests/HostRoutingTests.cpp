@@ -1,5 +1,6 @@
 #include "sukut-host/DefaultOutputChanges.h"
 #include "sukut-host/ModeAppearance.h"
+#include "sukut-host/CableChoice.h"
 #include <iostream>
 #include <stdexcept>
 using namespace sukut::host;
@@ -81,6 +82,20 @@ int main() {
     changes.ObserveArrival("speakers", "cable");
     for (int i = 0; i < 39; ++i) Check(!changes.Resolve(before), "arrival applied before the Windows choice expired");
     Check(changes.Resolve(before) == "speakers", "expired choice blocked an available physical arrival");
+    {
+      using E = EngineStatus::Endpoint;
+      const E wide{"wide","CABLE In 16ch (VB-Audio Virtual Cable)",1,true}, input{"in","CABLE Input (VB-Audio Virtual Cable)",1,true,"ROOT\\MEDIA\\0000"},
+        output{"out","CABLE Output (VB-Audio Virtual Cable)",0,true,"root\\media\\0000"}, hifi{"hifi","Hi-Fi Cable Input (VB-Audio Hi-Fi Cable)",1,true,"ROOT\\MEDIA\\0007"},
+        hifiOut{"hifi-out","Hi-Fi Cable Output (VB-Audio Hi-Fi Cable)",0,true,"ROOT\\MEDIA\\0007"}, own{"own","Sukut",1,true,"ROOT\\MEDIA\\0042",true}, ownOut{"own-out","Sukut",0,true,"ROOT\\MEDIA\\0042",true};
+      const auto pick=[](std::vector<E> list,const char* s="",const char* c="") { const auto p=ChooseCable(list,s,c); return p ? p->source+"+"+p->capture : std::string("wait"); };
+      Check(pick({wide,input,output})=="in+out" && pick({input,wide,output})=="in+out","CABLE Input was not chosen");
+      Check(pick({wide,output})=="wait" && pick({input})=="wait" && pick({})=="wait","an unusable cable was chosen while CABLE Input is missing");
+      Check(pick({wide,input,output},"wide","out")=="in+out","a wrong saved cable was kept");
+      Check(pick({hifi,input,output,hifiOut})=="in+out" && pick({hifi,input,output,hifiOut},"hifi","out")=="hifi+hifi-out","two cable products were mixed or the saved one lost");
+      Check(pick({input,output,own,ownOut})=="own+own-out" && pick({input,output,own,ownOut},"in","out")=="in+out","Sukut Virtual Cable choice changed");
+      Check(IsCableFault("unverified virtual pair; choose both") && IsCableFault("VB-CABLE input is disconnected or unavailable.") && !IsCableFault("Selected audio output is disconnected"),"cable faults are not recognised");
+      std::cout << "PASS cable choice: both devices, 16ch first, 16ch alone, late arrival, wrong saved choice, own cable, two products\n";
+    }
     std::cout << "PASS explicit Windows selection wins while its endpoint is enumerating\n";
     std::cout << "PASS delayed enumeration, own-cable suppression, coalescing, physical-render validation, bounded retry, repeated external choice\n";
     std::cout << "PASS connection during command, capture/virtual arrival burst, slow Bluetooth readiness, bounded arrival retry and later Windows choice\n";

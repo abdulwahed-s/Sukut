@@ -5,6 +5,7 @@
    <KeyboardAccelerator Key="Left" Modifiers="Menu" Invoked="DesktopBack_Invoked"/>
   </Grid.KeyboardAccelerators>
   <Grid.Resources>
+   <DataTemplate x:Key="CableTemplate" x:DataType="local:Endpoint"><TextBlock Loaded="Typography_Loaded" Text="{x:Bind ShortName}" TextTrimming="CharacterEllipsis"/></DataTemplate>
    <DataTemplate x:Key="EndpointTemplate" x:DataType="local:Endpoint"><Grid ColumnSpacing="8" HorizontalAlignment="Stretch"><Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><FontIcon Glyph="{x:Bind Glyph}" FontSize="16"/><TextBlock Loaded="Typography_Loaded" Grid.Column="1" Text="{x:Bind Name}" TextReadingOrder="DetectFromContent" TextTrimming="CharacterEllipsis" Style="{StaticResource BodyTextBlockStyle}"/></Grid></DataTemplate>
    <DataTemplate x:Key="SourceAppTemplate" x:DataType="local:SourceApp"><Grid ColumnSpacing="8" HorizontalAlignment="Stretch"><Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><Grid Width="24" Height="24" VerticalAlignment="Center"><FontIcon Glyph="{x:Bind FallbackGlyph}" Visibility="{x:Bind FallbackVisibility}" FontSize="18"/><Image Source="{x:Bind Icon}" Visibility="{x:Bind IconVisibility}" Width="20" Height="20" Stretch="Uniform"/></Grid><TextBlock Loaded="Typography_Loaded" Grid.Column="1" Text="{x:Bind Name}" TextReadingOrder="DetectFromContent" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Style="{StaticResource BodyTextBlockStyle}"/></Grid></DataTemplate>
    <x:Double x:Key="RadioButtonsColumnSpacing">12</x:Double><x:Double x:Key="RadioButtonsRowSpacing">8</x:Double>
@@ -98,7 +99,7 @@
   <Border x:Name="PowerCard" CornerRadius="20" Height="212" BorderThickness="1" Background="{ThemeResource PanelFill}" BorderBrush="{ThemeResource PanelStroke}">
    <Grid>
     <Grid x:Name="WaveHost" IsHitTestVisible="False" FlowDirection="LeftToRight"><Grid.RowDefinitions><RowDefinition Height="98*"/><RowDefinition Height="134*"/></Grid.RowDefinitions><Canvas x:Name="WaveCanvas" Grid.RowSpan="2"/><Line x:Name="RestLine" Grid.Row="1" X2="1" Stretch="Fill" Height="1.6" Margin="0,-0.8,0,0" VerticalAlignment="Top" StrokeThickness="1.6"/></Grid>
-    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="4" Margin="0,0,0,10">
+    <StackPanel x:Name="PowerContent" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="4" Margin="0,0,0,10">
      <Grid HorizontalAlignment="Center" Padding="16">
       <Ellipse x:Name="OuterRing" Margin="-16" Opacity="0.06"/>
       <Ellipse x:Name="InnerRing" Margin="-8" Opacity="0.23" StrokeThickness="1"/>
@@ -111,9 +112,20 @@
      </Grid>
      <TextBlock x:Name="StatusLabel" FontSize="20" TextAlignment="Center" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
     </StackPanel>
+    <Grid x:Name="ProblemPanel" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="22,0" ColumnSpacing="22" AutomationProperties.AutomationId="ProblemPanel">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+     <Button x:Name="ProblemRound" Style="{StaticResource PowerCommandButton}" Width="84" Height="84" CornerRadius="128" Padding="0" BorderThickness="1.5" VerticalAlignment="Center" Click="Problem_Click" Background="{ThemeResource SukutWarningContainerBrush}" BorderBrush="{ThemeResource SukutWarningBrush}" AutomationProperties.AutomationId="ProblemRound"><FontIcon Glyph="&#xE7BA;" FontSize="32" Foreground="{ThemeResource SukutWarningBrush}"/></Button>
+     <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3" MaxWidth="420">
+      <TextBlock x:Name="ProblemTitle" FontSize="20" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive" AutomationProperties.AutomationId="ProblemTitle"/>
+      <TextBlock x:Name="ProblemText" TextWrapping="Wrap" Foreground="{ThemeResource SecondaryText}"/>
+      <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,9,0,0">
+       <Button x:Name="ProblemAction" Style="{StaticResource DialogPrimary}" MinHeight="38" Padding="18,6" Click="Problem_Click" AutomationProperties.AutomationId="ProblemAction"><TextBlock x:Name="ProblemActionText"/></Button>
+       <HyperlinkButton x:Name="ProblemDetails" MinHeight="38" Padding="10,6" Click="ProblemDetails_Click" AutomationProperties.AutomationId="ProblemDetails"/>
+      </StackPanel>
+     </StackPanel>
+    </Grid>
    </Grid>
   </Border>
-   <InfoBar x:Name="ErrorBar" Visibility="Collapsed" IsOpen="False" IsClosable="True" Severity="Error" Closed="ErrorBar_Closed"><InfoBar.ActionButton><Button x:Name="RestartErrorButton" Click="RestartAudio_Click"/></InfoBar.ActionButton></InfoBar>
 
    <InfoBar x:Name="OverloadTip" Visibility="Collapsed" IsOpen="False" IsClosable="True" Severity="Informational" Closed="OverloadTip_Closed"><StackPanel Orientation="Horizontal" Spacing="8"><Button x:Name="RestartOverloadButton" Click="RestartAudio_Click"/><Button x:Name="BufferTipButton" Click="OpenBufferingSettings_Click"/></StackPanel></InfoBar>
   <StackPanel x:Name="AudioModesBox" Spacing="5" AutomationProperties.AutomationId="AudioModesBox">
@@ -235,16 +247,15 @@
        </Grid></Border>
       </StackPanel>
       <StackPanel x:Name="AdvancedGroup" Spacing="8">
-       <Expander x:Name="AdvancedDrawer" Background="{ThemeResource PanelFill}" BorderBrush="{ThemeResource PanelStroke}" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" CornerRadius="12">
-        <Expander.Header><TextBlock x:Name="AdvancedHeader" FontWeight="SemiBold"/></Expander.Header>
-       <Border x:Name="AdvancedSection" Padding="12" CornerRadius="12" Background="{ThemeResource PanelFill}" BorderBrush="{ThemeResource PanelStroke}" BorderThickness="1"><StackPanel Spacing="12">
-        <Grid ColumnSpacing="12"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-         <StackPanel Spacing="6"><StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE8AB;" FontSize="16"/><TextBlock Loaded="Typography_Loaded" x:Name="InputCard" Style="{StaticResource BodyStrongTextBlockStyle}"/></StackPanel><ComboBox x:Name="InputChoice" DropDownOpened="Routing_DropDownOpened" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" MaxDropDownHeight="240" ItemTemplate="{StaticResource EndpointTemplate}" SelectionChanged="Route_Changed"/></StackPanel>
-         <StackPanel Grid.Column="1" Spacing="6"><StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE720;" FontSize="16"/><TextBlock Loaded="Typography_Loaded" x:Name="CaptureCard" Style="{StaticResource BodyStrongTextBlockStyle}"/></StackPanel><ComboBox x:Name="CaptureChoice" DropDownOpened="Routing_DropDownOpened" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" MaxDropDownHeight="240" ItemTemplate="{StaticResource EndpointTemplate}" SelectionChanged="Route_Changed"/></StackPanel>
-        </Grid>
-        <Button x:Name="RefreshButton" Style="{StaticResource SoftCard}" Click="Refresh_Click" HorizontalAlignment="Right"><StackPanel Orientation="Horizontal" Spacing="8"><FontIcon Glyph="&#xE72C;" FontSize="16"/><TextBlock Loaded="Typography_Loaded" x:Name="RefreshLabel"/></StackPanel></Button>
-       </StackPanel></Border>
-       </Expander>
+       <toolkit:SettingsExpander x:Name="AdvancedDrawer" Background="{ThemeResource PanelFill}" BorderBrush="{ThemeResource PanelStroke}" CornerRadius="14" AutomationProperties.AutomationId="AdvancedRouting">
+        <toolkit:SettingsExpander.HeaderIcon><FontIcon Glyph="&#xE9E9;" FontSize="16"/></toolkit:SettingsExpander.HeaderIcon>
+        <Button x:Name="RefreshButton" Style="{StaticResource SoftCard}" Width="40" Height="38" Padding="0" CornerRadius="10" Click="Refresh_Click"><FontIcon Glyph="&#xE72C;" FontSize="16"/></Button>
+        <toolkit:SettingsExpander.Items>
+         <toolkit:SettingsCard x:Name="AutomaticCard"><ToggleSwitch x:Name="AutomaticSwitch" IsOn="True" Toggled="Automatic_Toggled" AutomationProperties.AutomationId="AutomaticRouting"/></toolkit:SettingsCard>
+         <toolkit:SettingsCard x:Name="InputCard" Visibility="Collapsed"><ComboBox x:Name="InputChoice" MinWidth="210" DropDownOpened="Routing_DropDownOpened" MaxDropDownHeight="240" ItemTemplate="{StaticResource CableTemplate}" SelectionChanged="Route_Changed"/></toolkit:SettingsCard>
+         <toolkit:SettingsCard x:Name="CaptureCard" Visibility="Collapsed"><ComboBox x:Name="CaptureChoice" MinWidth="210" DropDownOpened="Routing_DropDownOpened" MaxDropDownHeight="240" ItemTemplate="{StaticResource CableTemplate}" SelectionChanged="Route_Changed"/></toolkit:SettingsCard>
+        </toolkit:SettingsExpander.Items>
+       </toolkit:SettingsExpander>
       </StackPanel>
       <StackPanel x:Name="NewsGroup" Spacing="12">
        <Border x:Name="NewsArt" CornerRadius="16" Height="136"/>
@@ -368,6 +379,13 @@
                 </Grid>
             </Grid>
         </Grid>
+  <Border x:Name="NoteBar" Grid.Row="1" Visibility="Collapsed" VerticalAlignment="Bottom" HorizontalAlignment="Center" Margin="20,0,20,22" MaxWidth="560" Padding="18,8,8,8" CornerRadius="14" BorderThickness="1" AutomationProperties.AutomationId="NoteBar">
+   <Grid ColumnSpacing="12"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+    <TextBlock x:Name="NoteText" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="NoteText"/>
+    <HyperlinkButton x:Name="NoteAction" Grid.Column="1" MinHeight="38" Padding="10,6" FontWeight="SemiBold" VerticalAlignment="Center" Click="NoteAction_Click"/>
+    <Button x:Name="NoteClose" Grid.Column="2" Style="{StaticResource ToolbarIconButton}" Width="36" Height="36" VerticalAlignment="Center" Click="NoteClose_Click"><FontIcon Glyph="&#xE711;" FontSize="12"/></Button>
+   </Grid>
+  </Border>
  </Grid>
 </Grid>
 </UserControl>

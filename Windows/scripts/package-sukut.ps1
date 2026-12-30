@@ -1,14 +1,15 @@
-param([string]$AppDirectory='', [string]$DriverSetupDirectory='', [switch]$NoArchive, [string]$Changelog='')
+param([string]$AppDirectory='', [string]$DriverSetupDirectory='', [switch]$NoArchive, [string]$Changelog='', [ValidateSet('x64','arm64')][string]$Architecture='x64')
 $ErrorActionPreference='Stop'
 $projectRoot=Split-Path -Parent $PSScriptRoot
 $paths=Get-Content -LiteralPath (Join-Path $projectRoot 'local.build.json') -Raw | ConvertFrom-Json
 $taskProject=[xml](Get-Content -LiteralPath (Join-Path $projectRoot 'src/sukut-ui/Sukut.csproj') -Raw)
 $taskVersion=$taskProject.SelectSingleNode('/Project/PropertyGroup/Version').InnerText.Trim()
-if([string]::IsNullOrWhiteSpace($AppDirectory)){$AppDirectory='build/sukut-'+$taskVersion}
+if([string]::IsNullOrWhiteSpace($AppDirectory)){$AppDirectory='build/sukut-'+$taskVersion+$(if($Architecture -ne 'x64'){'-'+$Architecture})}
 # Name the companion actually bundled, not the Android source tree's version.
 $taskAndroidVersion=(Get-Content -LiteralPath (Join-Path $projectRoot ($AppDirectory+'/Assets/Phone/Sukut.apk.version')) -TotalCount 1).Trim()
 $nativeBuild=if($paths.build_directory){$paths.build_directory}else{Join-Path $projectRoot 'build/bootstrap'}
-$packageName='Sukut-'+$taskVersion+'-win-x64'
+$packageName='Sukut-'+$taskVersion+'-win-'+$Architecture
+$nativeOutput=if($Architecture -eq 'x64'){Join-Path $nativeBuild 'bin\Release'}else{Join-Path $projectRoot 'build\native-arm64\bin'}
 $packageRoot=Join-Path (Join-Path $projectRoot 'dist') $packageName
 $appSource=Join-Path $projectRoot $AppDirectory
 foreach($required in @('SukutWindow.exe','SukutWindow.pri','SukutEngine.dll','Assets\Sukut.ico','Assets\Tray-on-dark.ico','Assets\Tray-off-dark.ico','Assets\Tray-on-light.ico','Assets\Tray-off-light.ico','SukutVolumeGuard.exe','Assets\Phone\Sukut.apk','Assets\Phone\Sukut.apk.sha256','Assets\Phone\Sukut.apk.version')){
@@ -30,12 +31,14 @@ Get-ChildItem -LiteralPath $appSource -Recurse -File | ForEach-Object {
     Copy-Item -Force -LiteralPath $_.FullName -Destination $destination
 }
 # The entry point is the native tray host; it starts app\SukutWindow.exe on demand.
-Copy-Item -Force -LiteralPath (Join-Path $nativeBuild 'bin\Release\Sukut.exe') -Destination (Join-Path $packageRoot 'Sukut.exe')
+Copy-Item -Force -LiteralPath (Join-Path $nativeOutput 'Sukut.exe') -Destination (Join-Path $packageRoot 'Sukut.exe')
 foreach($asset in @('separator.tflite','window_576_q15.bin','window_960_q15.bin')){
     Copy-Item -Force -LiteralPath (Join-Path (Join-Path $projectRoot 'assets\engine') $asset) -Destination (Join-Path (Join-Path $packageRoot 'assets\engine') $asset)
 }
 # App-local Microsoft CRT deployment for the native engine.
 $visualStudio=if($paths.visual_studio){$paths.visual_studio}else{'C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools'}
+# The ARM programs carry the C++ runtime inside, and nothing else in the package asks for it.
+if($Architecture -eq 'x64'){
 $crtSource=Get-ChildItem -LiteralPath (Join-Path $visualStudio 'VC\Redist\MSVC') -Directory |
     Where-Object { $_.Name -match '^\d+\.\d+\.\d+$' } |
     Sort-Object { [version]$_.Name } -Descending |
@@ -44,7 +47,14 @@ $crtSource=Get-ChildItem -LiteralPath (Join-Path $visualStudio 'VC\Redist\MSVC')
     Select-Object -First 1
 if(-not $crtSource){throw 'The x64 Visual C++ redistribution files are missing from Visual Studio Build Tools.'}
 Get-ChildItem -LiteralPath $crtSource -Filter '*.dll' -File | ForEach-Object {Copy-Item -Force -LiteralPath $_.FullName -Destination $packageApp}
+}
 foreach($guide in @('GETTING_STARTED.txt','GETTING_STARTED.html','RELEASE_NOTES.txt')){Copy-Item -Force -LiteralPath (Join-Path (Join-Path $projectRoot 'packaging') $guide) -Destination (Join-Path $packageRoot $guide)}
+if($Architecture -eq 'arm64'){
+    foreach($guide in @('GETTING_STARTED.txt','GETTING_STARTED.html','RELEASE_NOTES.txt')){
+        $file=Join-Path $packageRoot $guide; $text=[IO.File]::ReadAllText($file)
+        [IO.File]::WriteAllText($file,$text.Replace('Windows x64','Windows on ARM'),[Text.UTF8Encoding]::new($text.StartsWith([string][char]0xFEFF)))
+    }
+}
 Copy-Item -Force -LiteralPath $(if ($Changelog) { $Changelog } else { Join-Path $projectRoot 'CHANGELOG.md' }) -Destination (Join-Path $packageRoot 'CHANGELOG.md')
 if($DriverSetupDirectory){
     $driverStage=(Resolve-Path -LiteralPath $DriverSetupDirectory).Path
@@ -69,7 +79,7 @@ $licenseDirectories=[ordered]@{
     'Eigen'=(Join-Path $paths.dependency_sources 'eigen')
     'Gemmlowp'=(Join-Path $paths.dependency_sources 'gemmlowp')
     'Pthreadpool'=(Join-Path $paths.dependency_sources 'pthreadpool-source')
-    'NET-Runtime'=(Join-Path $paths.dependencies ('nuget-sukut\microsoft.netcore.app.runtime.win-x64\'+$dotnetVersion))
+    'NET-Runtime'=(Join-Path $paths.dependencies ('nuget-sukut\microsoft.netcore.app.runtime.win-'+$Architecture+'\'+$dotnetVersion))
     'WindowsAppSDK'=(Join-Path $paths.dependencies 'nuget-sukut\microsoft.windowsappsdk\2.5.1')
     'WindowsAppSDK-WinUI'=(Join-Path $paths.dependencies 'nuget-sukut\microsoft.windowsappsdk.winui\2.3.9')
     'WindowsAppSDK-Runtime'=(Join-Path $paths.dependencies 'nuget-sukut\microsoft.windowsappsdk.runtime\2.5.1')
@@ -129,7 +139,7 @@ developer symbols or old application data are included in this package.
 '@
 $notices=$notices.Replace('$taskAndroidVersion',$taskAndroidVersion).Replace('$dotnetVersion',$dotnetVersion)
 Set-Content -LiteralPath (Join-Path $packageRoot 'THIRD_PARTY_NOTICES.txt') -Value $notices -Encoding UTF8
-$metadata=[ordered]@{name='Sukut';version=$taskVersion;revision=$taskVersion;channel=if($taskVersion.Contains('-beta.')){'beta'}else{'release'};platform='win-x64';packaged_at=(Get-Date -Format o);entrypoint='Sukut.exe';application='app/SukutWindow.exe';first_run_setup=$true;external_driver='https://vb-audio.com/Cable/';validation=('See docs/releases/release-'+$taskVersion+'/WINDOWS.md in the source workspace')}
+$metadata=[ordered]@{name='Sukut';version=$taskVersion;revision=$taskVersion;channel=if($taskVersion.Contains('-beta.')){'beta'}else{'release'};platform=('win-'+$Architecture);packaged_at=(Get-Date -Format o);entrypoint='Sukut.exe';application='app/SukutWindow.exe';first_run_setup=$true;external_driver='https://vb-audio.com/Cable/';validation=('See docs/releases/release-'+$taskVersion+'/WINDOWS.md in the source workspace')}
 if($DriverSetupDirectory){
     $metadata.external_driver='Sukut Virtual Cable 0.1.1 (test-signed)'
     $metadata.driver_setup='Install Sukut Cable.exe'

@@ -71,6 +71,8 @@ Preferences Preferences::Load(const fs::path& path) {
   p.theme = v.Str("Theme", p.theme);
   p.output = v.Str("Output"); p.source = v.Str("Source"); p.capture = v.Str("Capture");
   p.source_pid = static_cast<std::uint32_t>(v.Num("SourcePid"));
+  p.source_name = v.Str("SourceName"); p.source_started = v.Str("SourceStarted"); p.closed_source = v.Str("ClosedSource");
+  p.manual_routing = v.Bool("ManualRouting");
   p.settings_version = static_cast<std::uint64_t>(v.Num("HostSettingsVersion"));
   p.buffering = std::clamp(static_cast<int>(v.Num("Buffering",3)), 0, 4);
   p.cpu_savings=std::clamp(int(v.Num("CpuSavings")),0,3);
@@ -101,6 +103,8 @@ bool Preferences::Save(const fs::path& path) const {
   const auto b = [](bool v) { return v ? "true" : "false"; };
   o << "{\n  \"Language\": " << s(language) << ",\n  \"Theme\": " << s(theme) << ",\n  \"Output\": " << s(output)
     << ",\n  \"Source\": " << s(source) << ",\n  \"Capture\": " << s(capture) << ",\n  \"SourcePid\": " << source_pid
+    << ",\n  \"SourceName\": " << s(source_name) << ",\n  \"SourceStarted\": " << s(source_started) << ",\n  \"ClosedSource\": " << s(closed_source)
+    << ",\n  \"ManualRouting\": " << b(manual_routing)
     << ",\n  \"PreferredMode\": " << preferred_mode << ",\n  \"HostSettingsVersion\": " << settings_version << ",\n  \"Buffering\": " << buffering << ",\n  \"AmplificationDb\": " << amplification_db
     << ",\n  \"Compact\": " << b(compact) << ",\n  \"InterfaceScale\": " << interface_scale << ",\n  \"ManualBuffer\": " << manual_buffer << ",\n  \"CpuSavings\": " << cpu_savings << ",\n  \"LastGain\": " << last_gain
     << ",\n  \"OptimizedBackgroundDb\": " << optimized_background_db << ",\n  \"SetupCompleted\": " << b(setup_completed)

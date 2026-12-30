@@ -56,6 +56,8 @@ internal static class SourceAppDiscovery
         "steam" or "steamwebhelper" => "Steam", "ProtonVPN.Client" => "Proton VPN", _ => name
     };
 
+    internal static string NameOf(uint pid) => pid == 0 ? "" : DisplayName(Path.GetFileNameWithoutExtension(ProcessPath(pid)) ?? "");
+
     internal static Task<List<SourceApp>> RunningWindows() => Task.Run(() =>
     {
         var result = new List<SourceApp>();
@@ -96,6 +98,25 @@ internal static class SourceAppDiscovery
         finally { CloseHandle(process); }
     }
 
+    // When a program started. Windows gives old numbers to new programs, so the
+    // number alone cannot tell whether the chosen app still runs. Empty: it ended.
+    internal static string Started(uint pid)
+    {
+        IntPtr process = OpenProcess(0x101000, false, pid);
+        if (process == IntPtr.Zero) return Marshal.GetLastWin32Error() == 5 ? "?" : "";
+        try
+        {
+            return WaitForSingleObject(process, 0) == 258 && GetProcessTimes(process, out long created, out _, out _, out _)
+                ? created.ToString(System.Globalization.CultureInfo.InvariantCulture) : "";
+        }
+        finally { CloseHandle(process); }
+    }
+    internal static bool Runs(uint pid, string started)
+    {
+        string now = Started(pid);
+        return now.Length > 0 && (string.IsNullOrEmpty(started) || started == "?" || now == "?" || now == started);
+    }
+
     internal static Dictionary<uint, ProcessLink> Processes()
     {
         var result = new Dictionary<uint, ProcessLink>();
@@ -124,7 +145,9 @@ internal static class SourceAppDiscovery
     [DllImport("kernel32.dll")] private static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint process);
     [DllImport("kernel32.dll", EntryPoint = "Process32FirstW", CharSet = CharSet.Unicode)] private static extern bool Process32First(IntPtr snapshot, ref ProcessEntry entry);
     [DllImport("kernel32.dll", EntryPoint = "Process32NextW", CharSet = CharSet.Unicode)] private static extern bool Process32Next(IntPtr snapshot, ref ProcessEntry entry);
-    [DllImport("kernel32.dll")] private static extern IntPtr OpenProcess(uint access, bool inherit, uint process);
+    [DllImport("kernel32.dll")] private static extern uint WaitForSingleObject(IntPtr handle, uint milliseconds);
+    [DllImport("kernel32.dll")] private static extern bool GetProcessTimes(IntPtr process, out long created, out long exited, out long kernel, out long user);
+    [DllImport("kernel32.dll", SetLastError = true)] private static extern IntPtr OpenProcess(uint access, bool inherit, uint process);
     [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr handle);
     [DllImport("kernel32.dll", EntryPoint = "QueryFullProcessImageNameW", CharSet = CharSet.Unicode)]
     private static extern bool QueryFullProcessImageName(IntPtr process, uint flags, [Out] char[] path, ref uint length);

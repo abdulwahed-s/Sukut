@@ -28,8 +28,8 @@ android {
         applicationId = "com.altarafiyah.sukut"
         minSdk = 29
         targetSdk = 36
-        versionCode = 104
-        versionName = "0.6.1"
+        versionCode = 105
+        versionName = "0.6.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += "arm64-v8a" }
         // -PsukutStore=appgallery makes the version for Huawei AppGallery. Only "Rate Sukut" differs.

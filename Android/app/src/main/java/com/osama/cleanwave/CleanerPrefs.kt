@@ -240,6 +240,10 @@ object CleanerPrefs {
     }
     fun effectsCompatibility(context: Context): Boolean = prefs(context).getBoolean("effects_compatibility", false)
     fun skipEffectsConfirmation(context: Context) = prefs(context).getBoolean("skip_effects_confirmation", false)
+    fun skipCpuConfirmation(context: Context) = prefs(context).getBoolean("skip_cpu_confirmation", false)
+    fun rememberSkipCpuConfirmation(context: Context) {
+        prefs(context).edit().putBoolean("skip_cpu_confirmation", true).apply()
+    }
     fun rememberSkipEffectsConfirmation(context: Context) {
         prefs(context).edit().putBoolean("skip_effects_confirmation", true).apply()
     }

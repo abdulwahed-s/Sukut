@@ -174,7 +174,7 @@ class GuidedActivationTest {
                     cancelPair = {}, changed = {})
                 val controls = views(guide.view)
                 assertEquals(page.getString(R.string.watch_phone_tutorial),
-                    (controls.single { it.tag == "guide_phone_video" } as TextView).text.toString())
+                    controls.single { it.tag == "guide_phone_video" }.contentDescription.toString())
                 assertTrue(controls.single { it.tag == "guide_pair_phone" }.performClick())
                 assertFalse(controls.filterIsInstance<android.widget.TextView>().any {
                     it.text == page.getString(R.string.local_already_paired) || it.text == page.getString(R.string.local_manual_port)

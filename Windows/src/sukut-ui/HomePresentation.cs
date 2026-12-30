@@ -218,12 +218,12 @@ public sealed partial class ShellView
         PowerButton.Height=PowerButton.Width=Math.Round(PowerCard.Height*.555);
         PillarBox.Width=PowerButton.Width*.54;
         PillarBox.Height=PowerButton.Height*.45;
+        SizeProblem();
     }
 
     private async void Power_Click(object sender,RoutedEventArgs args)
     {
         if(_command || !_initialized || (_state?.HostCommand??0)!=0)return;
-        if(_mode==0 && !ModeSetupReady){ShowSetup();return;}
         Emphasize(PowerButton,.86,1,.4);
         await ChangeMode(_mode==0?_selectedMode:0);
     }

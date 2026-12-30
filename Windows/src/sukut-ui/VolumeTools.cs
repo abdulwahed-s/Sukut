@@ -49,8 +49,7 @@ public sealed partial class ShellView
             string? panel = Array.Find(candidates, File.Exists);
             if (panel == null)
             {
-                Error(L("VB-CABLE control panel was not found. Open VBCABLE_ControlPanel.exe from your VB-CABLE installation folder, or reinstall VB-CABLE from Settings → Setup.",
-                    "لم يتم العثور على لوحة VB-CABLE. افتح VBCABLE_ControlPanel.exe من مجلد تثبيت VB-CABLE، أو أعد تثبيته من الإعدادات ← الإعداد الأولي."));
+                Note(L("The VB-CABLE panel was not found. Open it from the folder you installed VB-CABLE from.", "لم نعثر على لوحة VB-CABLE. افتحها من المجلد الذي ثبّت منه VB-CABLE."));
                 return;
             }
             Process.Start(new ProcessStartInfo(panel)
@@ -60,12 +59,12 @@ public sealed partial class ShellView
         }
         // Cancelling UAC leaves the tip and its manual confirmation unchanged.
         catch (Win32Exception error) when (error.NativeErrorCode == 1223) { }
-        catch (Exception error) { Error(L("Could not open VB-CABLE: ", "تعذّر فتح VB-CABLE: ") + error.Message); }
+        catch (Exception) { Note(L("Couldn’t open VB-CABLE.", "تعذّر فتح VB-CABLE.")); }
     }
 
     private async void OpenSoundSettings_Click(object sender, RoutedEventArgs args)
     {
         try { await Launcher.LaunchUriAsync(new Uri("ms-settings:sound")); }
-        catch (Exception error) { Error(error.Message); }
+        catch (Exception) { Note(L("Couldn’t open Windows Sound.", "تعذّر فتح إعدادات صوت ويندوز.")); }
     }
 }

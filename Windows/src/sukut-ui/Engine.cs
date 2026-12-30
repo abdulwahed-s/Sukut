@@ -80,6 +80,9 @@ public sealed class Endpoint
     public int Virtual { get; set; }
     public int DefaultMultimedia { get; set; }
     public string SukutCableAdapter { get; set; } = "";
+    // The adapter of a cable side that the engine accepts; empty for every other device.
+    public string Cable { get; set; } = "";
+    public string ShortName => Name.Split(" (")[0];
 
     /// <summary>
     /// Maps Windows audio endpoint names to Fluent Segoe Icons.
@@ -152,6 +155,7 @@ public sealed class EngineState
     public int HostAdvancedVoiceDb { get; set; }
     public int HostAdvancedMusicDb { get; set; } = -20;
     public int HostAdvancedBackgroundDb { get; set; }
+    public string CableState { get; set; } = "";
     public List<Endpoint> Endpoints { get; set; } = [];
 }
 
@@ -161,10 +165,11 @@ internal sealed class EndpointSnapshotCache
 {
     internal long Version { get; private set; } = -1;
     private List<Endpoint> _endpoints = [];
+    private string _cable = "";
     internal EngineState Adopt(EngineState state)
     {
-        if (state.EndpointsVersion == Version) state.Endpoints = _endpoints;
-        else { Version = state.EndpointsVersion; _endpoints = state.Endpoints; }
+        if (state.EndpointsVersion == Version) (state.Endpoints, state.CableState) = (_endpoints, _cable);
+        else { Version = state.EndpointsVersion; _endpoints = state.Endpoints; _cable = state.CableState; }
         return state;
     }
 }

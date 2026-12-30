@@ -1,8 +1,8 @@
-Sukut 0.6.1 for Windows x64
+Sukut 0.6.2 for Windows x64
 
-- Filter your own videos and recordings, several at once. Each file has its own
-  mode, amplification and trimming. The list is still there after a restart.
-- Smoother waves that stop when nothing changes, and pages that open at once.
-- A clearer tray icon and a simpler tray window.
-- Missing app icons in Choose audio source are fixed.
-- Includes the signed Android 0.6.1 companion (build 104).
+- When the chosen source app closes, Sukut switches off instead of showing an
+  error. The next time you turn it on, it filters all system audio and says so.
+- Sukut finds a working VB-CABLE by itself, also when another cable is disabled.
+- Problems appear inside the main card with one clear button.
+- Closing the window shows where Sukut keeps running, near the clock.
+- Includes the signed Android 0.6.2 companion (build 105).

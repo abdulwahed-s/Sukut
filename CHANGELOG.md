@@ -1,3 +1,21 @@
+## Windows and Android 0.6.2
+
+- **Windows:** When the app you filter closes, Sukut switches off instead of showing an error. The next time you turn it on, it filters all system audio and tells you.
+- **Windows:** Sukut finds a working VB-CABLE by itself, even if another cable is disabled. If something is wrong, the main card says what to do.
+- **Windows:** Closing the window shows where Sukut keeps running, near the clock, with about 80% less memory.
+- **Android:** Clean sound after Bluetooth disconnects.
+- **Android:** Sukut asks before Smart mode is turned off. The CPU savings question can be told not to show again.
+- **Android:** A new activation video, in English and Arabic.
+
+## ويندوز وأندرويد 0.6.2
+
+- **ويندوز:** عندما تُغلق التطبيق الذي ترشّحه يتوقف سُكوت بدل أن يعرض خطأ. وعند تشغيله من جديد يرشّح كل أصوات الجهاز ويخبرك بذلك.
+- **ويندوز:** يجد سُكوت كيبل VB-CABLE الصالح وحده، حتى لو كان كيبل آخر معطّلًا. وإن حدثت مشكلة تخبرك البطاقة الرئيسية بما تفعله.
+- **ويندوز:** عند إغلاق النافذة يريك سُكوت مكانه قرب الساعة، حيث يواصل العمل بذاكرة أقل بنحو 80%.
+- **أندرويد:** صوت صافٍ بعد فصل البلوتوث.
+- **أندرويد:** يسألك سُكوت قبل إيقاف الوضع الذكي، ويمكنك إخفاء سؤال توفير المعالج.
+- **أندرويد:** فيديو جديد يشرح التفعيل بالعربية والإنجليزية.
+
 ## Windows, Android and Linux 0.6.1
 
 - **Filter your own videos and recordings.** Add several at once and give each its own mode, amplification and trimming. Results are saved as new files, and your originals stay as they are.

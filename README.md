@@ -9,7 +9,7 @@
 
 Sukut mutes music from app audio while keeping speech. It works in real time, on your device.
 
-**Windows 0.6.1** is available in the [Microsoft Store](https://apps.microsoft.com/detail/9NL67C3CS7QR) and as a portable ZIP below. Let Smart mode tune performance or choose your own settings.
+**Sukut for Windows** is available in the [Microsoft Store](https://apps.microsoft.com/detail/9NL67C3CS7QR) and as a portable ZIP below. Let Smart mode tune performance or choose your own settings.
 
 ## Download
 
@@ -22,15 +22,15 @@ Sukut mutes music from app audio while keeping speech. It works in real time, on
 
 | Platform | Download | Needs |
 | --- | --- | --- |
-| Windows | [ZIP 0.6.1](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-25/Sukut-0.6.1-Windows-x64.zip) | Windows 10/11, x64, [VB-CABLE](https://vb-audio.com/Cable/) |
-| Android | [APK 0.6.1](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-25/Sukut-0.6.1-code104-Android-arm64.apk) | Android 10+, ARM64 |
-| Linux | [Flatpak 0.6.1](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-25/Sukut-0.6.1-x86_64.flatpak) · [.deb 0.6.1](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-25/sukut_0.6.1-1_amd64.deb) | x64, PipeWire. See [package requirements](Linux/README.md#packages) |
+| Windows | [ZIP 0.6.2](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-30/Sukut-0.6.2-Windows-x64.zip) | Windows 10/11, x64, [VB-CABLE](https://vb-audio.com/Cable/) |
+| Android | [APK 0.6.2](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-30/Sukut-0.6.2-code105-Android-arm64.apk) | Android 10+, ARM64 |
+| Linux | [Flatpak 0.6.1](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-30/Sukut-0.6.1-x86_64.flatpak) · [.deb 0.6.1](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-30/sukut_0.6.1-1_amd64.deb) | x64, PipeWire. See [package requirements](Linux/README.md#packages) |
 
 [Android speaker test and playback settings](docs/Android-playback.md) · [Android PC activation and Windows USB troubleshooting](docs/Android-activation.md) · [Android release build guide](docs/Android-release-builds.md)
 
 For Linux 0.6.1, use the [Snap Store](https://snapcraft.io/sukut), or the Flatpak or Ubuntu 26.04+ DEB above.
 
-[Sukut Toggle 2.2.3 · KDE Plasma 6](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-25/SukutToggle-2.2.3.plasmoid)
+[Sukut Toggle 2.2.3 · KDE Plasma 6](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-30/SukutToggle-2.2.3.plasmoid)
 [Latest release and checksums](https://github.com/altarafiyah/Sukut/releases/latest) · [Release history](https://github.com/altarafiyah/Sukut/releases).
 
 

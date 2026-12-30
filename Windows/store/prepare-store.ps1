@@ -3,6 +3,7 @@ param(
     [string]$PackageVersion,
     [string]$NativeDirectory,
     [string]$PortableDirectory,
+    [ValidateSet('x64','arm64')][string]$Architecture='x64',
     [switch]$Build
 )
 $ErrorActionPreference = 'Stop'
@@ -33,7 +34,8 @@ foreach ($field in @('packageName','publisher','publisherDisplayName','displayNa
 if ($identity.packageName -ne 'Altarafiyah.Sukut' -or $identity.publisher -ne 'CN=114ABF7D-BD0E-41B0-8FC9-13FA1414FF9A') {
     throw 'The identity differs from the owner-supplied Partner Center screenshot; review before building.'
 }
-$inputRoot = Join-Path $windowsRoot ('build\store-input-'+$appVersion)
+$suffix = if ($Architecture -eq 'x64') { '' } else { '-'+$Architecture }
+$inputRoot = Join-Path $windowsRoot ('build\store-input-'+$appVersion+$suffix)
 New-Item -ItemType Directory -Force -Path $inputRoot,(Join-Path $inputRoot 'logos') | Out-Null
 # Standard Windows resource generation from the existing approved app icon.
 # This preserves the design; no new or generative icon replaces the brand.
@@ -73,19 +75,20 @@ try {
 Copy-Item -LiteralPath (Join-Path $inputRoot 'logos\AppTile-300.png') -Destination (Join-Path $KitDirectory 'assets\AppTile-300.png') -Force
 Copy-Item -LiteralPath (Join-Path $inputRoot 'logos\AppIcon-512.png') -Destination (Join-Path $KitDirectory 'assets\AppIcon-512.png') -Force
 $template = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Package.appxmanifest.template') -Raw
-foreach ($entry in @{'PACKAGE_NAME'=$identity.packageName;'PUBLISHER'=$identity.publisher;'PUBLISHER_DISPLAY_NAME'=$identity.publisherDisplayName;'DISPLAY_NAME'=$identity.displayName;'VERSION'=$identity.packageVersion}.GetEnumerator()) {
+foreach ($entry in @{'PACKAGE_NAME'=$identity.packageName;'PUBLISHER'=$identity.publisher;'PUBLISHER_DISPLAY_NAME'=$identity.publisherDisplayName;'DISPLAY_NAME'=$identity.displayName;'VERSION'=$identity.packageVersion;'ARCHITECTURE'=$Architecture}.GetEnumerator()) {
     $template = $template.Replace('{{'+$entry.Key+'}}',[Security.SecurityElement]::Escape([string]$entry.Value))
 }
 [IO.File]::WriteAllText((Join-Path $inputRoot 'Package.appxmanifest'),$template,[Text.UTF8Encoding]::new($false))
-[ordered]@{name='Sukut';version=$appVersion;platform='win-x64';channel=if($appVersion.Contains('-beta.')){'store-beta-candidate'}else{'store-candidate'};application='Sukut.exe';first_run_setup=$true;external_driver='https://vb-audio.com/Cable/';driver_bundled=$false;store_id=$identity.storeId} |
+[ordered]@{name='Sukut';version=$appVersion;platform=('win-'+$Architecture);channel=if($appVersion.Contains('-beta.')){'store-beta-candidate'}else{'store-candidate'};application='Sukut.exe';first_run_setup=$true;external_driver='https://vb-audio.com/Cable/';driver_bundled=$false;store_id=$identity.storeId} |
     ConvertTo-Json | Set-Content -LiteralPath (Join-Path $inputRoot 'sukut-package.json') -Encoding UTF8
-$priorPayload = if ($PortableDirectory) { $PortableDirectory } else { Join-Path $windowsRoot ('dist\Sukut-'+$appVersion+'-win-x64') }
+$priorPayload = if ($PortableDirectory) { $PortableDirectory } else { Join-Path $windowsRoot ('dist\Sukut-'+$appVersion+'-win-'+$Architecture) }
 if (-not (Test-Path -LiteralPath (Join-Path $priorPayload 'licenses'))) { throw 'Stage the current complete Windows portable payload first.' }
 # The engine uses the dynamic VC143 runtime. Ship its exact portable dependencies
 # rather than relying on an unrelated application having installed them globally.
 $nativeRuntime = Join-Path $inputRoot 'native-runtime'
 New-Item -ItemType Directory -Force -Path $nativeRuntime | Out-Null
-foreach ($runtime in @('msvcp140.dll','msvcp140_atomic_wait.dll','vcruntime140.dll','vcruntime140_1.dll')) {
+# The ARM engine carries the runtime inside.
+foreach ($runtime in @(if ($Architecture -eq 'x64') { 'msvcp140.dll','msvcp140_atomic_wait.dll','vcruntime140.dll','vcruntime140_1.dll' })) {
     Copy-Item -LiteralPath (Join-Path (Join-Path $priorPayload 'app') $runtime) -Destination (Join-Path $nativeRuntime $runtime) -Force
 }
 $inputLicenses = Join-Path $inputRoot 'licenses'
@@ -95,24 +98,24 @@ $notice = Get-Content -LiteralPath (Join-Path $priorPayload 'THIRD_PARTY_NOTICES
 $notice = $notice.Replace('The setup EXE includes the unchanged original VB-CABLE driver package from','The separate desktop setup EXE includes the original VB-CABLE driver package from')
 $notice += "`r`nMicrosoft Store candidate: this MSIX does not contain or install VB-CABLE. The separate driver dependency remains and requires Microsoft eligibility review. Original open-source component notices still apply.`r`n"
 $notice | Set-Content -LiteralPath (Join-Path $inputRoot 'THIRD_PARTY_NOTICES.txt') -Encoding UTF8
-Copy-Item -LiteralPath (Join-Path $inputRoot 'Package.appxmanifest') -Destination (Join-Path $KitDirectory 'documents\Package.appxmanifest') -Force
+Copy-Item -LiteralPath (Join-Path $inputRoot 'Package.appxmanifest') -Destination (Join-Path $KitDirectory ('documents\Package'+$suffix+'.appxmanifest')) -Force
 if ($Build) {
     $env:DOTNET_CLI_TELEMETRY_OPTOUT='1'
     $env:DOTNET_NOLOGO='1'
     $env:DOTNET_CLI_HOME=Join-Path $windowsRoot 'build\dotnet-home'
     $env:DOTNET_GENERATE_ASPNET_CERTIFICATE='false'
     $env:NUGET_PACKAGES=Join-Path $buildPaths.dependencies 'nuget-sukut'
-    $packageOutput = Join-Path $windowsRoot ('build\store-output-'+$identity.packageVersion)
-    $publishOutput = Join-Path $windowsRoot ('build\sukut-'+$appVersion+'-msix')
-    $uploadName = 'Sukut_'+$identity.packageVersion+'_x64.msixupload'
+    $packageOutput = Join-Path $windowsRoot ('build\store-output-'+$identity.packageVersion+$suffix)
+    $publishOutput = Join-Path $windowsRoot ('build\sukut-'+$appVersion+'-msix'+$suffix)
+    $uploadName = 'Sukut_'+$identity.packageVersion+'_'+$Architecture+'.msixupload'
     $uploadPath = Join-Path $packageOutput $uploadName
-    $inspectionPackage = Join-Path $packageOutput ('Sukut-'+$identity.packageVersion+'-x64-Store.msix')
+    $inspectionPackage = Join-Path $packageOutput ('Sukut-'+$identity.packageVersion+'-'+$Architecture+'-Store.msix')
     New-Item -ItemType Directory -Force -Path $packageOutput | Out-Null
-    if (-not $NativeDirectory) { $NativeDirectory = Join-Path $buildPaths.build_directory 'bin\Release' }
+    if (-not $NativeDirectory) { $NativeDirectory = if ($Architecture -eq 'x64') { Join-Path $buildPaths.build_directory 'bin\Release' } else { Join-Path $windowsRoot 'build\native-arm64\bin' } }
     foreach ($nativeFile in @('Sukut.exe','SukutEngine.dll','SukutVolumeGuard.exe')) {
         if (-not (Test-Path -LiteralPath (Join-Path $NativeDirectory $nativeFile))) { throw ('Missing native Store input: '+$nativeFile) }
     }
-    & $dotnet publish (Join-Path $windowsRoot 'src\sukut-ui\Sukut.csproj') -c Release -p:Platform=x64 ("-p:IntermediateOutputPath=obj/store-"+$identity.packageVersion+'/') '-p:SukutStoreBuild=true' ("-p:SukutStoreInput="+$inputRoot) ("-p:SukutDependencyRoot="+$buildPaths.dependencies) ("-p:SukutNativeDirectory="+$NativeDirectory) '-p:WindowsPackageType=MSIX' '-p:EnableMsixTooling=true' '-p:AppxPackageSigningEnabled=false' '-p:UapAppxPackageBuildMode=StoreUpload' ("-p:AppxPackageDir="+$packageOutput+'\') -o $publishOutput
+    & $dotnet publish (Join-Path $windowsRoot 'src\sukut-ui\Sukut.csproj') -c Release ('-p:Platform='+$(if ($Architecture -eq 'x64') { 'x64' } else { 'ARM64' })) ("-p:IntermediateOutputPath=obj/store-"+$identity.packageVersion+$suffix+'/') '-p:SukutStoreBuild=true' ("-p:SukutStoreInput="+$inputRoot) ("-p:SukutDependencyRoot="+$buildPaths.dependencies) ("-p:SukutNativeDirectory="+$NativeDirectory) '-p:WindowsPackageType=MSIX' '-p:EnableMsixTooling=true' '-p:AppxPackageSigningEnabled=false' '-p:UapAppxPackageBuildMode=StoreUpload' ("-p:AppxPackageDir="+$packageOutput+'\') -o $publishOutput
     if ($LASTEXITCODE -ne 0) { throw 'Store package build failed; retain the log and fix the cause before submission.' }
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $upload = [IO.Compression.ZipFile]::OpenRead($uploadPath)
@@ -133,7 +136,7 @@ if ($Build) {
         if ($packagedManifest.Package.Identity.Name -ne $identity.packageName -or
             $packagedManifest.Package.Identity.Publisher -ne $identity.publisher -or
             $packagedManifest.Package.Identity.Version -ne $identity.packageVersion -or
-            $packagedManifest.Package.Identity.ProcessorArchitecture -ne 'x64') {
+            $packagedManifest.Package.Identity.ProcessorArchitecture -ne $Architecture) {
             throw 'Store upload identity/version differs from the requested package.'
         }
         foreach ($required in @('AppxBlockMap.xml','Sukut.exe','SukutWindow.exe','SukutEngine.dll','SukutVolumeGuard.exe','Assets/Phone/Sukut.apk','Assets/Phone/activate-worker.sh')) {

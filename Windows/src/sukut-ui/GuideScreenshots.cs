@@ -41,7 +41,7 @@ public sealed partial class ShellView
             dialog.Opened += (_, _) => ArabicTypography.Apply(dialog, Arabic);
             StyleDialog(dialog); await dialog.ShowAsync();
         }
-        catch (Exception error) { Error(L("Could not open screenshot: ", "تعذّر فتح الصورة: ") + error.Message); }
+        catch (Exception) { Note(L("Couldn’t open the picture.", "تعذّر فتح الصورة.")); }
         finally { _guideScreenshotOpen = false; }
     }
 }

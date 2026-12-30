@@ -142,6 +142,60 @@ class PerformanceAndActivationUiTest {
         }
     }
 
+    private fun answer(title: String, button: String) {
+        val popup = requireNotNull((1..60).firstNotNullOfOrNull { SystemClock.sleep(50); ins.sukutWindowWith(title) }) { "Never opened: $title" }
+        SystemClock.sleep(400)
+        var node = popup.findAccessibilityNodeInfosByText(button).last { it.text?.toString() == button || it.contentDescription?.toString() == button }
+        while (!node.isClickable) node = node.parent
+        assertTrue(node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
+        SystemClock.sleep(700); ins.waitForIdleSync()
+    }
+
+    /** Switching Smart mode off asks every time; only CPU savings can be told to stop asking. */
+    @Test fun smartModeAlwaysAsksAndCpuSavingsCanBeSkipped() = withAppearance {
+        assumeTrue(!CleanerService.isAlive)
+        val audio = context.getSharedPreferences("cleanwave_state", 0)
+        val skipped = audio.getBoolean("skip_cpu_confirmation", false)
+        try {
+            for (locale in listOf("ar", "en")) for (theme in listOf(UiPrefs.THEME_DARK, UiPrefs.THEME_LIGHT)) {
+                audio.edit().putBoolean(CleanerPrefs.SMART, true).putBoolean(CleanerPrefs.LOW_CPU_MODE, false).remove("skip_cpu_confirmation").commit()
+                UiPrefs.setLanguage(context, locale); UiPrefs.setTheme(context, theme)
+                val page = ins.startActivitySync(Intent(context, SetupActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                var sheet: Dialog? = null
+                try {
+                    ins.runOnMainSync { sheet = EnginePerformance.show(page) }
+                    ins.waitForIdleSync(); SystemClock.sleep(700)
+                    val root = sheet!!.window!!.decorView
+                    val smart = root.findViewWithTag<SukutSwitch>("smart_switch")
+                    val title = page.getString(R.string.smart_off_title)
+                    for (round in 1..2) {
+                        ins.runOnMainSync { smart.performClick(); assertTrue("On until the answer", smart.isChecked) }
+                        capture("$locale-$theme-smart-off")
+                        assertNull(root.findViewWithTag<View>("skip_smart_confirmation"))
+                        answer(title, page.getString(R.string.smart_keep_on))
+                        assertTrue(CleanerPrefs.smart(context)); ins.runOnMainSync { assertTrue(smart.isChecked) }
+                    }
+                    ins.runOnMainSync { smart.performClick() }
+                    answer(title, page.getString(R.string.smart_turn_off))
+                    assertFalse(CleanerPrefs.smart(context)); ins.runOnMainSync { assertFalse(smart.isChecked) }
+                    SystemClock.sleep(900)
+                    val levels = root.findViewWithTag<SegmentedChoice>("low_cpu_levels")
+                    ins.runOnMainSync { levels.getChildAt(2).performClick() }
+                    capture("$locale-$theme-cpu-skip")
+                    val cpu = page.getString(R.string.cpu_confirm_title)
+                    answer(cpu, page.getString(R.string.effects_skip_confirmation))
+                    answer(cpu, page.getString(R.string.cpu_use_level, page.getString(R.string.cpu_moderate)))
+                    assertTrue(CleanerPrefs.skipCpuConfirmation(context)); assertEquals(2, CleanerPrefs.activeCpuLevel(context))
+                    ins.runOnMainSync { levels.getChildAt(0).performClick(); levels.getChildAt(1).performClick() }
+                    assertEquals("Applied without asking", 1, CleanerPrefs.activeCpuLevel(context))
+                } finally {
+                    ins.runOnMainSync { sheet?.dismiss(); page.finish() }
+                    ins.waitForIdleSync()
+                }
+            }
+        } finally { audio.edit().putBoolean("skip_cpu_confirmation", skipped).commit() }
+    }
+
     @Test fun recoveryOnlyShowsTheWorkerStatusOnce() = withAppearance {
         assumeTrue(!WorkerConnection.ready && !LocalActivationState.busy)
         assumeTrue(DeveloperOptionsControl.developerEnabled(context) && DeveloperOptionsControl.usbEnabled(context))

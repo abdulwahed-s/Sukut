@@ -5,4 +5,9 @@
     <string name="smart_gaps">يتقطّع الصوت رغم الضبط التلقائي. أغلق التطبيقات الثقيلة.</string>
     <string name="live_buffer">التخزين المؤقت · %1$s</string>
     <string name="live_effects">مؤثرات دولبي والهاتف · مفعّلة</string>
+    <string name="smart_off_title">إيقاف الوضع الذكي؟</string>
+    <string name="smart_off_advice">لا ننصح بذلك. يضبط الوضع الذكي الترشيح ليناسب هاتفك ويحافظ على سلاسة الصوت.</string>
+    <string name="smart_off_warning">قد يتقطّع الصوت من دونه أو تضعف جودة الترشيح.</string>
+    <string name="smart_keep_on">إبقاؤه مفعّلًا</string>
+    <string name="smart_turn_off">إيقاف</string>
 </resources>

@@ -120,8 +120,15 @@ class SmartSetupTest {
                 check(root.findViewWithTag<View>("calibration_status") == null)
                 check(root.findViewWithTag<View>("calibrate_device") == null)
                 toggle.performClick()
+                check(toggle.isChecked) { "Switched off without asking" }
             }
-            SystemClock.sleep(500)
+            val turnOff = page.getString(R.string.smart_turn_off)
+            val popup = requireNotNull((1..60).firstNotNullOfOrNull { SystemClock.sleep(50); ins.sukutWindowWith(page.getString(R.string.smart_off_title)) })
+            SystemClock.sleep(400)
+            var button = popup.findAccessibilityNodeInfosByText(turnOff).last { it.text?.toString() == turnOff || it.contentDescription?.toString() == turnOff }
+            while (!button.isClickable) button = button.parent
+            check(button.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
+            SystemClock.sleep(900)
             ins.runOnMainSync {
                 val toggle = root.findViewWithTag<SukutSwitch>("smart_switch")
                 val manual = root.findViewWithTag<View>("manual_performance")

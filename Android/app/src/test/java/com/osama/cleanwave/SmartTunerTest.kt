@@ -55,4 +55,22 @@ class SmartTunerTest {
         assertEquals(2,t.profile)
         assertEquals(0,t.cpu)
     }
+    @Test fun asksForAFreshStartOnlyWhenEverythingElseFailed() {
+        val t = SmartTuner(1)
+        var time = 0L
+        var count = 0L
+        fun poll(bad: Boolean) {
+            time += 1000
+            count += if (bad) 5 else 0
+            t.observe(time, time/20, count, false)
+        }
+        poll(false)
+        while (t.profile < 3 || t.cpu < 3) { poll(true); assertFalse(t.exhausted) }
+        poll(true)
+        assertFalse(t.exhausted)
+        repeat(20) { poll(true) }
+        assertTrue(t.exhausted)
+        repeat(9) { poll(false) }
+        assertFalse(t.exhausted)
+    }
 }

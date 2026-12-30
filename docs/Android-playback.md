@@ -30,7 +30,7 @@ During steady playback, Light, Moderate and Maximum skip one model run per 16, 1
 
 After updating Sukut, reactivate the worker if the app asks. See the [PC activation guide](Android-activation.md).
 
-[Download the current Android APK, 0.6.1 code 104](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-25/Sukut-0.6.1-code104-Android-arm64.apk).
+[Download the current Android APK, 0.6.2 code 105](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-30/Sukut-0.6.2-code105-Android-arm64.apk).
 
 ## Charging and sudden gaps
 

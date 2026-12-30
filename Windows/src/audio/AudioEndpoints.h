@@ -27,6 +27,11 @@ struct AudioRoute {
 std::vector<EndpointInfo> EnumerateAudioEndpoints();
 EndpointInfo InspectAudioEndpoint(const std::wstring& id);
 bool IsVirtualCableEndpoint(const EndpointInfo& endpoint);
+// The one rule for a cable side Sukut can work with: CABLE Input, CABLE Output
+// or Sukut Virtual Cable. VB-CABLE's extra "CABLE In 16ch" is not one of them.
+bool IsUsableCableEndpoint(const EndpointInfo& endpoint);
+// "ready", "input-off", "output-off" (switched off in Windows) or "missing".
+const char* CableState(const std::vector<EndpointInfo>& endpoints);
 // Explicit supported virtual pair from one adapter and a distinct physical output.
 void ValidateAudioRoute(const AudioRoute& route,
                         const std::vector<EndpointInfo>& endpoints);

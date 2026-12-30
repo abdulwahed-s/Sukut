@@ -87,7 +87,7 @@ public sealed partial class ShellView
             if(value>0) _preferences.LastGain=value;
             Save();
         }
-        catch(Exception error) { Error(error.Message); }
+        catch(Exception) { Note(L("Couldn’t change the amplification.","تعذّر تغيير التضخيم.")); }
         finally
         {
             _gainBusy=false;

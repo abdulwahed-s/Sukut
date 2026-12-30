@@ -163,8 +163,9 @@ static int ReadSnapshot(void* handle,std::int64_t known_endpoints,char* output,i
       o<<",\"endpoints\":[";
       bool first=true;for(const auto& e:s.endpoints)if(e.state==1 && e.error.empty()){
         if(!first)o<<',';first=false;o<<"{\"id\":"<<Quote(e.id)<<",\"name\":"<<Quote(e.name)<<",\"flow\":"<<(e.flow==EndpointFlow::Render?1:0)<<",\"virtual\":"
-          <<IsVirtualCableEndpoint(e)<<",\"defaultMultimedia\":"<<e.default_multimedia<<",\"sukutCableAdapter\":"<<Quote(e.sukut_cable ? e.adapter_instance_id : L"")<<'}';}
-      o<<']';
+          <<IsVirtualCableEndpoint(e)<<",\"defaultMultimedia\":"<<e.default_multimedia<<",\"sukutCableAdapter\":"<<Quote(e.sukut_cable ? e.adapter_instance_id : L"")
+          <<",\"cable\":"<<Quote(IsUsableCableEndpoint(e) ? e.adapter_instance_id : L"")<<'}';}
+      o<<"],\"cableState\":\""<<CableState(s.endpoints)<<'"';
     }
     o<<'}';return Copy(o.str(),output,capacity);
   }catch(const std::exception& e){last_error=e.what();return -1;}

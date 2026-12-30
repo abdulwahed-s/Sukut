@@ -35,6 +35,9 @@
 #include "sukut-host/DefaultOutputChanges.h"
 #include "sukut-host/NativeMenu.h"
 #include "sukut-host/ModeAppearance.h"
+#include "sukut-host/CableChoice.h"
+#include "sukut-host/SourceProcess.h"
+#include "sukut-host/TrayToast.h"
 
 namespace sukut::host {
 namespace {
@@ -43,7 +46,7 @@ constexpr wchar_t kWindowClass[] = L"SukutHostWindow";
 constexpr UINT WM_TRAY = WM_APP + 1, WM_OPEN_REQUEST = WM_APP + 2, WM_ENGINE_STATE = WM_APP + 3,
                WM_COMMAND_DONE = WM_APP + 4, WM_EXIT_REQUEST = WM_APP + 5, WM_ENGINE_READY = WM_APP + 6,
                WM_CLIENT_CHANGED = WM_APP + 7, WM_ENGINE_DESTROYED = WM_APP + 8, WM_READ_REQUEST = WM_APP + 9,
-               WM_DEVICE_NOTICE = WM_APP + 10, WM_CATALOG = WM_APP + 11;
+               WM_DEVICE_NOTICE = WM_APP + 10, WM_CATALOG = WM_APP + 11, WM_CABLE_RETRY = WM_APP + 12, WM_TOAST = WM_APP + 13;
 constexpr UINT_PTR kSuperviseTimer = 1, kRestartTimer = 2, kExitTimer = 3, kPopupTimer = 4, kForceExitTimer = 5, kDeviceTimer = 6;
 
 // Same budget as the window's AudioRestartPolicy: three attempts with 1/2/4 s
@@ -94,6 +97,7 @@ std::wstring ModeName(int mode, bool arabic) {
 }
 
 struct CommandResult { Engine::Selection selection; bool success = false, automatic_output = false; std::string error; };
+struct CableRetry { Engine::Selection selection; bool automatic_output = false; std::string state, error; };
 struct CatalogResult { std::string state, apps; bool includes_apps = false; std::vector<SourceAppChoice> windows; ProcessTree processes; };
 
 class Host {
@@ -163,29 +167,33 @@ class Host {
     SetProcessWorkingSetSize(GetCurrentProcess(), static_cast<SIZE_T>(-1), static_cast<SIZE_T>(-1));
   }
 
-  // The window closed to the tray: say where Sukut went and why it is cheaper.
+  // Shown the first three times only; a number beside the preferences counts them.
+  std::filesystem::path NoticeCounter() const { return locations_.Preferences().parent_path() / L"tray-notice-count"; }
+  void WriteNoticeCount(int count) const { std::ofstream(NoticeCounter()) << count << '\n'; }
+
+  // The window closed to the tray: show where Sukut went and why it is lighter.
   void ShowTrayNotice() {
-    // Shown the first time only; a marker beside the preferences remembers it.
-    const auto marker = locations_.Preferences().parent_path() / L"tray-notice-shown";
-    std::error_code exists_error;
-    if (std::filesystem::exists(marker, exists_error)) return;
-    { std::ofstream(marker) << "1\n"; }
+    int shown = 0;
+    std::ifstream(NoticeCounter()) >> shown;
+    if (shown >= 3) return;
+    // Never over a game, a film or a presentation. It does not count as shown.
+    QUERY_USER_NOTIFICATION_STATE state{};
+    if (SUCCEEDED(SHQueryUserNotificationState(&state)) &&
+        (state == QUNS_BUSY || state == QUNS_RUNNING_D3D_FULL_SCREEN || state == QUNS_PRESENTATION_MODE)) return;
     const bool ar = preferences_.Arabic();
-    NOTIFYICONDATAW notice{sizeof(notice)};
-    notice.hWnd = window_; notice.uID = 1; notice.uFlags = NIF_INFO;
-    notice.dwInfoFlags = NIIF_USER | NIIF_LARGE_ICON;
-    // LoadImageW, not LoadIconMetric: the host runs without Common Controls v6.
-    notice.hBalloonIcon = static_cast<HICON>(LoadImageW(instance_, MAKEINTRESOURCEW(1), IMAGE_ICON,
-        GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON), 0));
-    wcsncpy_s(notice.szInfoTitle, ar ? L"سُكوت في منطقة الإشعارات" : L"Sukut is in the tray", _TRUNCATE);
-    wcsncpy_s(notice.szInfo, mode_ == 0
-        ? (ar ? L"أُغلقت النافذة لتوفير الذاكرة. يستهلك سُكوت في منطقة الإشعارات أقل من 20 ميغابايت. اضغط أيقونة س لفتحه."
-              : L"The window closed to save memory. In the tray Sukut uses under 20 MB. Click the س icon to open it.")
-        : (ar ? L"يستمر الترشيح. أُغلقت النافذة لتوفير الذاكرة؛ تحتاج منطقة الإشعارات أقل من 20 ميغابايت إضافة إلى مرشّح الصوت."
-              : L"Filtering continues. The window closed to save memory; the tray needs under 20 MB plus the audio filter."),
-        _TRUNCATE);
-    Shell_NotifyIconW(NIM_MODIFY, &notice);
-    if (notice.hBalloonIcon) DestroyIcon(notice.hBalloonIcon);
+    TrayToast::Text text;
+    text.title = ar ? L"سُكوت ما زال هنا" : L"Sukut is still here";
+    text.body = mode_ == 0
+        ? (ar ? L"ينتظر بجانب الساعة بذاكرة أقل بنحو 80%." : L"It waits in the tray and uses about 80% less memory.")
+        : (ar ? L"يستمر الترشيح بذاكرة أقل بنحو 80%." : L"Filtering continues with about 80% less memory.");
+    text.hint = ar ? L"اضغط س لفتح قائمته." : L"Click س to open its menu.";
+    text.open = ar ? L"فتح سُكوت" : L"Open Sukut";
+    text.never = ar ? L"لا تعرض هذا مجددًا" : L"Don’t show again";
+    text.arabic = ar;
+    const std::wstring name = std::wstring(L"Tray-notice-") + (ar ? L"ar" : L"en") + (UseDarkTheme(preferences_) ? L"-dark.png" : L"-light.png");
+    text.picture = locations_.app_directory / L"Assets" / L"Tray-notice" / name;
+    text.icon = locations_.app_directory / L"Assets" / L"Sukut.png";
+    if (toast_.Show(text, window_, WM_TOAST, locations_.packaged)) WriteNoticeCount(shown + 1);
   }
 
   void ReloadPreferences() {
@@ -195,6 +203,7 @@ class Host {
     if (fresh.settings_version < settings_revision_) {
       fresh.output = preferences_.output; fresh.source = preferences_.source; fresh.capture = preferences_.capture;
       fresh.buffering = preferences_.buffering; fresh.cpu_savings=preferences_.cpu_savings; fresh.source_pid = preferences_.source_pid;
+      fresh.source_name = preferences_.source_name; fresh.source_started = preferences_.source_started; fresh.closed_source = preferences_.closed_source;
       fresh.preferred_mode = preferences_.preferred_mode;
       fresh.optimized_background_db = preferences_.optimized_background_db;
       fresh.optimized_mix = preferences_.optimized_mix;
@@ -270,7 +279,13 @@ class Host {
     if (field == 1) {
       if (std::none_of(status_.endpoints.begin(), status_.endpoints.end(), [&](const auto& e) { return e.id == value && e.flow == 1 && !e.is_virtual; })) return;
       s.output = Widen(value);
-    } else if(field==2) s.pid = static_cast<std::uint32_t>(std::strtoul(value.c_str(), nullptr, 10));
+    } else if(field==2) {
+      s.pid = static_cast<std::uint32_t>(std::strtoul(value.c_str(), nullptr, 10));
+      const auto app = std::find_if(source_apps_.begin(), source_apps_.end(), [&](const auto& a) { return a.id == value; });
+      RememberSource(s.pid, app == source_apps_.end() ? std::string() : Narrow(app->name));
+      preferences_.closed_source.clear();
+      preferences_.settings_version = ++settings_revision_; preferences_.Save(locations_.Preferences());
+    }
     else s.optimized_background_db=std::clamp(std::atoi(value.c_str()),-20,10);
     if (mode_ != 0 && !SetupReady()) { popup_.Close(); OpenWindow(); return; }
     if (mode_ == 0 && field != 1) {
@@ -361,7 +376,7 @@ class Host {
     if (!engine_ready_) return ar ? L"جارٍ التجهيز" : L"Preparing";
     if (command_) return ar ? L"جارٍ التبديل…" : L"Switching…";
     if (policy_.Pending()) return ar ? L"إعادة الاتصال" : L"Reconnecting";
-    if (!attention_.empty()) return ar ? L"تنبيه · افتح سُكوت" : L"Attention · open Sukut";
+    if (!attention_.empty()) return AttentionTitle(ar) + (ar ? L" · افتح سُكوت" : L" · open Sukut");
     if (mode_ == 0) return ar ? L"متوقف" : L"Off";
     if (status_.state == 1) {
       if (status_.paused) return ar ? L"جارٍ الاستعادة" : L"Recovering";
@@ -432,6 +447,14 @@ class Host {
       return std::any_of(status_.endpoints.begin(), status_.endpoints.end(),
                          [&](const auto& e) { return e.id == id && e.flow == flow && e.is_virtual == is_virtual; });
     };
+    // Correct a cable that an older version saved wrongly. While the right one
+    // is still missing, nothing is chosen and nothing is saved.
+    const auto pair = ChooseCable(status_.endpoints, preferences_.source, preferences_.capture);
+    if (!pair) return false;
+    if (pair->source != preferences_.source || pair->capture != preferences_.capture) {
+      preferences_.source = pair->source; preferences_.capture = pair->capture;
+      preferences_.settings_version = ++settings_revision_; preferences_.Save(locations_.Preferences());
+    }
     return has(preferences_.source, 1, true) && has(preferences_.capture, 0, true) && has(preferences_.output, 1, false);
   }
 
@@ -439,14 +462,15 @@ class Host {
   // AudioFault), applied only while no window is connected.
   void Supervise() {
     const ULONGLONG now = GetTickCount64();
-    if (status_.error == "selected source app is no longer running" && !status_.busy && status_.state == 0 && !status_.pipeline_active) {
-      // Closing the chosen source ends that session; never silently start
-      // filtering other apps. The next explicit mode uses all system audio.
+    // A closing app reaches the engine as one of several faults, so the app itself is asked.
+    if (!status_.busy && ((preferences_.source_pid != 0 && !SourceRuns(preferences_.source_pid, preferences_.source_started)) ||
+        (status_.error == "selected source app is no longer running" && status_.state == 0 && !status_.pipeline_active))) {
+      // Closing the chosen source switches Sukut off; never silently start
+      // filtering other apps. The next start uses all system audio and says so.
       policy_.Reset();
-      preferences_ = Preferences::Load(locations_.Preferences());
-      preferences_.source_pid = 0;
-      preferences_.Save(locations_.Preferences());
-      attention_ = preferences_.Arabic() ? L"أُغلق التطبيق المصدر." : L"Source app closed.";
+      attention_.clear();
+      ReloadPreferences();
+      ForgetClosedSource();
       RunSelect(0, false);
       return;
     }
@@ -472,6 +496,42 @@ class Host {
     if (exiting_ || client_ || mode_ == 0) { policy_.Reset(); return; }
     if (command_ || reading_) { SetTimer(window_, kRestartTimer, 200, nullptr); return; }
     if (policy_.TryBegin(GetTickCount64())) RunSelect(mode_, true);
+  }
+
+  void RememberSource(std::uint32_t pid, std::string name) {
+    preferences_.source_pid = pid;
+    preferences_.source_started = pid ? ProcessStarted(pid) : std::string();
+    preferences_.source_name = !pid ? std::string() : name.empty() ? ProgramName(pid) : std::move(name);
+  }
+  // The chosen app has ended: use all system audio next, and remember to say so.
+  void ForgetClosedSource() {
+    if (preferences_.source_pid == 0) return;
+    preferences_.closed_source = preferences_.source_name.empty() ? "?" : preferences_.source_name;
+    RememberSource(0, {});
+    preferences_.settings_version = ++settings_revision_; preferences_.Save(locations_.Preferences());
+  }
+  void ShowSourceNotice(const std::string& name) {
+    const bool ar = preferences_.Arabic();
+    const auto app = name == "?" ? std::wstring(ar ? L"التطبيق الذي اخترته" : L"The app you chose") : Widen(name);
+    NOTIFYICONDATAW notice{sizeof(notice)};
+    notice.hWnd = window_; notice.uID = 1; notice.uFlags = NIF_INFO;
+    notice.dwInfoFlags = NIIF_INFO | NIIF_NOSOUND;
+    wcsncpy_s(notice.szInfoTitle, (ar ? app + L" مُغلق" : app + L" is closed").c_str(), _TRUNCATE);
+    wcsncpy_s(notice.szInfo, ar ? L"يرشّح سُكوت الآن صوت النظام بالكامل." : L"Sukut now filters all system audio.", _TRUNCATE);
+    Shell_NotifyIconW(NIM_MODIFY, &notice);
+  }
+  // The same short titles as the card in the window.
+  std::wstring AttentionTitle(bool ar) const {
+    const auto raw = Narrow(attention_);
+    if (IsCableFault(raw) || (status_.cable_state != "ready" && !status_.cable_state.empty())) {
+      if (status_.cable_state == "input-off") return ar ? L"CABLE Input متوقف" : L"CABLE Input is off";
+      if (status_.cable_state == "output-off") return ar ? L"CABLE Output متوقف" : L"CABLE Output is off";
+      if (status_.cable_state == "missing") return ar ? L"VB-CABLE غير مثبّت" : L"VB-CABLE is not installed";
+      return ar ? L"وصلة الصوت تحتاج إلى إصلاح" : L"Audio cable needs attention";
+    }
+    if (raw.find("Selected audio output") != std::string::npos || raw.find("playback device is unavailable") != std::string::npos)
+      return ar ? L"انقطع جهاز الإخراج" : L"Output disconnected";
+    return ar ? L"تعذّر تشغيل الصوت" : L"Sound could not start";
   }
 
   Engine::Selection Selection(int mode, bool restart) const {
@@ -500,18 +560,56 @@ class Host {
     });
   }
 
+  // The cable moved or came back: look at the devices once more and try the
+  // right pair a single time. Only a second failure becomes a message.
+  void RetryCable(std::unique_ptr<CommandResult> result) {
+    cable_retried_ = true;
+    engine_.Post([this, retry = std::shared_ptr<CommandResult>(std::move(result))] {
+      auto next = std::make_unique<CableRetry>();
+      next->selection = retry->selection; next->automatic_output = retry->automatic_output; next->error = retry->error;
+      std::string ignored;
+      engine_.Refresh();
+      Sleep(700);  // on the engine thread; the tray stays responsive
+      next->state = engine_.Read(-1, ignored);
+      PostMessageW(window_, WM_CABLE_RETRY, 0, reinterpret_cast<LPARAM>(next.release()));
+    });
+  }
+  void OnCableRetry(std::unique_ptr<CableRetry> next) {
+    if (!next->state.empty()) status_ = EngineStatus::Parse(next->state, status_);
+    if (!exiting_)
+      if (const auto pair = ChooseCable(status_.endpoints, {}, {})) {
+        next->selection.source = Widen(pair->source); next->selection.capture = Widen(pair->capture);
+        BeginSelection(next->selection, next->automatic_output);
+        return;
+      }
+    auto failed = std::make_unique<CommandResult>();
+    failed->selection = next->selection; failed->automatic_output = next->automatic_output; failed->error = next->error;
+    OnCommandDone(std::move(failed));
+  }
+
   void OnCommandDone(std::unique_ptr<CommandResult> result) {
+    // The window repairs its own requests; here only the tray's own ones.
+    if (!result->success && !exiting_ && !client_ && result->selection.mode != 0 && !cable_retried_ && IsCableFault(result->error)) {
+      RetryCable(std::move(result));
+      return;
+    }
     command_ = false;
+    cable_retried_ = false;
     if (result->success) {
       const auto& s = result->selection;
       mode_ = s.mode;
       ReloadPreferences();
       if(s.mode!=0)preferences_.preferred_mode=s.mode;
       preferences_.source = Narrow(s.source); preferences_.capture = Narrow(s.capture); preferences_.output = Narrow(s.output);
-      preferences_.buffering = s.buffering; preferences_.cpu_savings=s.cpu_savings; preferences_.source_pid = s.pid;
+      preferences_.buffering = s.buffering; preferences_.cpu_savings=s.cpu_savings;
+      if (preferences_.source_pid != s.pid || (s.pid && preferences_.source_started.empty())) RememberSource(s.pid, preferences_.source_pid == s.pid ? preferences_.source_name : std::string());
+      std::string closed;
+      if (s.mode != 0) closed = std::exchange(preferences_.closed_source, {});
       preferences_.optimized_background_db=s.optimized_background_db;
       preferences_.optimized_mix=s.optimized_mix;
       preferences_.settings_version = ++settings_revision_; preferences_.Save(locations_.Preferences()); attention_.clear();
+      // The window shows this on its own page.
+      if (!closed.empty() && s.pid == 0 && !client_) ShowSourceNotice(closed);
       if (s.mode == 0) { policy_.Reset(); if (!client_) TrimMemory(); }
     } else if (!exiting_) {
       attention_ = Widen(result->error);
@@ -525,6 +623,8 @@ class Host {
     if (command_ || exiting_ || !engine_ready_) return;
     if (mode == mode_ && attention_.empty()) return;
     if (mode != 0 && !SetupReady()) { popup_.Close(); OpenWindow(); return; }
+    // The app may have been closed while Sukut was off.
+    if (mode != 0 && preferences_.source_pid != 0 && !SourceRuns(preferences_.source_pid, preferences_.source_started)) ForgetClosedSource();
     attention_.clear();
     policy_.Reset();
     KillTimer(window_, kRestartTimer);
@@ -693,6 +793,7 @@ class Host {
   }
   void FinishExit() {
     Shell_NotifyIconW(NIM_DELETE, &tray_);
+    toast_.Close();
     stopping_ = true;
     if (pipe_thread_.joinable()) {
       CancelSynchronousIo(pipe_thread_.native_handle());
@@ -767,6 +868,8 @@ class Host {
         return 0;
       }
       case WM_ENGINE_STATE: OnState(std::unique_ptr<std::string>(reinterpret_cast<std::string*>(l))); return 0;
+      case WM_CABLE_RETRY: OnCableRetry(std::unique_ptr<CableRetry>(reinterpret_cast<CableRetry*>(l))); return 0;
+      case WM_TOAST: if (w == 1) OpenWindow(); else if (w == 2) WriteNoticeCount(99); return 0;
       case WM_COMMAND_DONE: OnCommandDone(std::unique_ptr<CommandResult>(reinterpret_cast<CommandResult*>(l))); return 0;
       case WM_CLIENT_CHANGED:
         if (w == 0) {  // the host supervises again while no window is connected
@@ -776,6 +879,7 @@ class Host {
           if (!exiting_) { ShowTrayNotice(); TrimMemory(); }
         } else {
           popup_.Close();  // the window takes over; no flyout beside it
+          toast_.Close();
         }
         return 0;
       case WM_EXIT_REQUEST: BeginExit(w != 0); return 0;
@@ -837,6 +941,8 @@ class Host {
   std::string last_notified_output_;
   ULONGLONG output_notice_at_ = 0;
   std::uint64_t settings_revision_ = 0;
+  bool cable_retried_ = false;
+  TrayToast toast_;
   bool catalog_pending_ = false, catalog_apps_pending_ = false;
   std::mutex settings_mutex_;
   std::string settings_snapshot_;

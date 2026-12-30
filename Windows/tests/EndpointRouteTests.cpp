@@ -36,6 +36,15 @@ int main(int argc, char**) {
     Reject([&]{ValidateAudioRoute(route,{source,unpaired,output});},"unverified virtual pair accepted");
     auto missing=capture; missing.state=8;
     Reject([&]{ValidateAudioRoute(route,{source,missing,output});},"missing capture accepted","VB-CABLE output is disconnected");
+    auto wide = source; wide.id=L"wide"; wide.name=L"CABLE In 16ch (VB-Audio Virtual Cable)";
+    Check(IsUsableCableEndpoint(source) && IsUsableCableEndpoint(capture) && !IsUsableCableEndpoint(wide) && !IsUsableCableEndpoint(output),"wrong set of usable cables");
+    Check(IsVirtualCableEndpoint(wide),"CABLE In 16ch was offered as speakers");
+    Reject([&]{ValidateAudioRoute({wide.id,capture.id,output.id},{source,wide,capture,output});},"CABLE In 16ch accepted","unverified virtual pair");
+    const auto state=[](std::vector<EndpointInfo> list){return std::string(CableState(list));};
+    auto off=source;off.state=2;auto silent=capture;silent.state=2;auto gone=source;gone.state=4;
+    Check(state({wide,source,capture,output})=="ready" && state({wide,capture,output})=="missing" && state({output})=="missing" && state({gone,capture})=="missing","cable readiness is wrong");
+    Check(state({wide,off,capture})=="input-off" && state({source,silent})=="output-off","a switched-off cable was not recognised");
+    std::cout << "PASS one cable rule: CABLE In 16ch refused, switched-off and missing cables told apart\n";
     auto own_source = source;
     own_source.name = L"Renamed Sukut Playback";
     own_source.sukut_cable = true;

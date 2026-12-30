@@ -146,9 +146,9 @@ internal static class Program
                 var timer=Stopwatch.StartNew();
                 while(timer.Elapsed.TotalSeconds<60)
                 {
-                    string value=Find("StatusLabel").Name;
-                    if(expected.Contains(value))return;
-                    if(value is "Attention" or "تنبيه")throw new Exception("Audio Attention: "+FindOptional("ErrorBar")?.Name);
+                    // A problem replaces the power button and its label inside the main card.
+                    if(FindOptional("ProblemTitle")?.Name is { Length:>0 } problem)throw new Exception("Audio problem: "+problem);
+                    if(FindOptional("StatusLabel")?.Name is string value && expected.Contains(value))return;
                     Thread.Sleep(200);
                 }
                 throw new Exception("Timed out waiting for "+string.Join(",",expected)+"; actual="+Find("StatusLabel").Name);

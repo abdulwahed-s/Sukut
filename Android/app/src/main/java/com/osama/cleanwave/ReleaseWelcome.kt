@@ -61,6 +61,14 @@ internal object ReleaseWelcome {
         val smart = SukutSwitch(activity).apply {
             tag = "welcome_smart"; isChecked = true
             contentDescription = activity.getString(R.string.welcome_recommended_060)
+            var agreed = false
+            setOnCheckedChangeListener { _, checked ->
+                if (checked) agreed = false
+                else if (!agreed) {
+                    isChecked = true
+                    EnginePerformance.confirmSmartOff(activity) { agreed = true; isChecked = false }
+                }
+            }
         }
         if (!news) content.addView(LinearLayout(activity).apply {
             gravity = Gravity.CENTER_VERTICAL

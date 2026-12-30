@@ -17,7 +17,7 @@ public sealed partial class ShellView
         catch(Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             if(_quitting)RecordShutdownError(error.Message);
-            else Error(L("Couldn’t save the background color.","تعذّر حفظ لون الخلفية."));
+            else Note(L("Couldn’t save the background color.","تعذّر حفظ لون الخلفية."));
         }
     }
     private void ApplyTint()
@@ -106,7 +106,7 @@ public sealed partial class ShellView
             if(CurrentIcon!=null) RenderAppIcons();
         }
         catch(Exception e) when(e is IOException or UnauthorizedAccessException)
-        { Error(L("Couldn’t save the icon.","تعذّر حفظ الأيقونة.")); }
+        { Note(L("Couldn’t save the icon.","تعذّر حفظ الأيقونة.")); }
         finally {_pickerOpen=false;}
     }
 

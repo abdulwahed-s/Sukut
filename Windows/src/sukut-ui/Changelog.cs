@@ -5,13 +5,13 @@ namespace Sukut;
 
 public sealed partial class ShellView
 {
-    private static string WelcomeMarker => Path.Combine(AppLocations.RuntimeDirectory,"welcome-061");
+    private static string WelcomeMarker => Path.Combine(AppLocations.RuntimeDirectory,"welcome-062");
     private static void MarkUpdateSeen()
     {
         try
         {
             Directory.CreateDirectory(AppLocations.RuntimeDirectory);
-            File.WriteAllText(WelcomeMarker,"0.6.1");
+            File.WriteAllText(WelcomeMarker,"0.6.2");
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
     }
@@ -22,11 +22,11 @@ public sealed partial class ShellView
         var banner=new Border { Height=118,CornerRadius=new CornerRadius(16) };
         AddIllustration(banner);
         body.Children.Add(banner);
-        body.Children.Add(new TextBlock { Text=L("Now for your own videos and recordings, too.",
-            "والآن لمقاطعك وتسجيلاتك أيضًا."), FontSize=18, FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap });
-        body.Children.Add(new TextBlock { Text=L("Open Filter a file, add one file or many, and choose a mode for each. Your settings are saved.",
-            "افتح «ترشيح ملف» وأضف ملفًا أو عدة ملفات، ثم اختر وضعًا لكل منها. احتفظنا بإعداداتك."),TextWrapping=TextWrapping.Wrap });
-        var dialog=NewPicker(L("Welcome to Sukut 0.6.1","أهلًا بك في سُكوت ‎0.6.1"),body);
+        body.Children.Add(new TextBlock { Text=L("Sound that sorts itself out.",
+            "صوت يضبط نفسه بنفسه."), FontSize=18, FontWeight=Microsoft.UI.Text.FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap });
+        body.Children.Add(new TextBlock { Text=L("Sukut finds a working cable, and when your source app closes it switches off and waits. Your settings are saved.",
+            "يجد سُكوت الكيبل الصالح وحده، وعندما تُغلق تطبيق الصوت يتوقف وينتظرك. احتفظنا بإعداداتك."),TextWrapping=TextWrapping.Wrap });
+        var dialog=NewPicker(L("Welcome to Sukut 0.6.2","أهلًا بك في سُكوت ‎0.6.2"),body);
         dialog.PrimaryButtonText=L("Continue","متابعة");
         dialog.SecondaryButtonText=L("Rate on Microsoft Store","قيّمنا في متجر مايكروسوفت");
         dialog.SecondaryButtonStyle=dialog.CloseButtonStyle;
@@ -49,6 +49,12 @@ public sealed partial class ShellView
         ChangelogHeader.Children.Add(new TextBlock { Text=ReleaseVersion, Language="en-US", FlowDirection=FlowDirection.LeftToRight,
             FontSize=19, FontWeight=Microsoft.UI.Text.FontWeights.SemiBold, Foreground=PhoneBrush("AccentText") });
         string[] changes = [
+            L("When the chosen source app closes, Sukut switches off. The next time you turn it on, it filters all system audio.",
+              "عندما تُغلق التطبيق المختار يتوقف سُكوت، وعند تشغيله من جديد يرشّح كل أصوات الجهاز."),
+            L("Sukut finds a working VB-CABLE by itself. If something is wrong, the main card says what to do.",
+              "يجد سُكوت كيبل VB-CABLE الصالح تلقائيًا، وإن حدثت مشكلة تخبرك البطاقة الرئيسية بما تفعله."),
+            L("Closing the window shows where Sukut keeps running, near the clock.",
+              "عند إغلاق النافذة يريك سُكوت مكانه قرب الساعة حيث يواصل العمل."),
             L("Filter your own videos and recordings, several at once. Each has its own mode and amplification.",
               "رشّح مقاطعك وتسجيلاتك، عدة ملفات معًا. لكل ملف وضعه وتضخيمه."),
             L("Smoother waves that rest when nothing changes, pages that open at once, and a clearer tray icon.",

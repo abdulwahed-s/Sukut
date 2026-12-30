@@ -100,8 +100,8 @@ struct EngineStatus {
   bool valid = false, initialized = false, busy = false, paused = false, standby = false, pipeline_active = false;
   int state = 0;  // 0 stopped, 1 running, 2 faulted
   std::int64_t endpoints_version = -1, controller_age_ms = 0;
-  std::string error, kernels;
-  struct Endpoint { std::string id, name; int flow = 0; bool is_virtual = false; };
+  std::string error, kernels, cable_state;
+  struct Endpoint { std::string id, name; int flow = 0; bool is_virtual = false; std::string cable; bool own_cable = false; };
   std::vector<Endpoint> endpoints;  // kept from the last full list
   static EngineStatus Parse(const std::string& text, const EngineStatus& previous);
 };

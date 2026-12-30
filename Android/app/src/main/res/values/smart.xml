@@ -5,4 +5,9 @@
     <string name="smart_gaps">Audio still has gaps. Try closing heavy apps.</string>
     <string name="live_buffer">Buffering · %1$s</string>
     <string name="live_effects">Dolby &amp; phone effects · On</string>
+    <string name="smart_off_title">Turn off Smart mode?</string>
+    <string name="smart_off_advice">Not recommended. Smart mode sets the filter for your phone and keeps the sound smooth.</string>
+    <string name="smart_off_warning">Without it, sound may stutter or filter less well.</string>
+    <string name="smart_keep_on">Keep on</string>
+    <string name="smart_turn_off">Turn off</string>
 </resources>

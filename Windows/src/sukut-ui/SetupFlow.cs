@@ -89,7 +89,7 @@ public sealed partial class ShellView
         if (SetupPanel == null) return;
         bool ready = CableReady;
         if (_setupStep == 0) { _skipCableStep = ready; UpdateSetupProgress(); }
-        string status = !_setupScanned ? L("Preparing devices…", "جارٍ تجهيز الأجهزة…") : ready ? L("VB-CABLE is ready", "VB-CABLE جاهز") : L("VB-CABLE is needed", "يلزم تثبيت VB-CABLE");
+        string status = !_setupScanned ? L("Preparing devices…", "جارٍ تجهيز الأجهزة…") : ready ? L("VB-CABLE is ready", "VB-CABLE جاهز") : _state?.CableState switch { "input-off" => L("CABLE Input is off. Turn it on in Windows sound settings.", "CABLE Input متوقف. شغّله من إعدادات صوت ويندوز."), "output-off" => L("CABLE Output is off. Turn it on in Windows sound settings.", "CABLE Output متوقف. شغّله من إعدادات صوت ويندوز."), _ => L("VB-CABLE is needed", "يلزم تثبيت VB-CABLE") };
         if (ready && UsingSukutCable) status = L("Sukut Virtual Cable is ready", "وصلة سُكوت جاهزة");
         SetupRoutingHint.Text = UsingSukutCable
             ? L("On Home, choose a Source app, then choose a mode.", "في الرئيسية، اختر تطبيقًا مصدرًا ثم وضعًا.")
@@ -129,14 +129,14 @@ public sealed partial class ShellView
     private async void SetupCableInstall_Click(object sender, RoutedEventArgs args)
     {
         try { await Windows.System.Launcher.LaunchUriAsync(new Uri("https://vb-audio.com/Cable/")); }
-        catch (Exception error) { Error(error.Message); }
+        catch (Exception) { Note(L("Couldn’t open the website.", "تعذّر فتح الموقع.")); }
     }
     private async void SetupRefresh_Click(object sender, RoutedEventArgs args)
     {
         if (!_setupEngineReady || _setupRefreshing) return;
         _setupRefreshing = true; UpdateSetupState();
         try { await _engine.Refresh(); _endpoints = []; await Poll(); }
-        catch (Exception error) { Error(error.Message); }
+        catch (Exception) { Note(DevicesNotRead); }
         finally { _setupRefreshing = false; UpdateSetupState(); }
     }
     private async void RunSetup_Click(object sender, RoutedEventArgs args)

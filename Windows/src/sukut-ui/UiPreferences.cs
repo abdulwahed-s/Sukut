@@ -8,6 +8,11 @@ public sealed class UiPreferences
     public string Source { get; set; } = "";
     public string Capture { get; set; } = "";
     public uint SourcePid { get; set; }
+    // Which app SourcePid was, and the app whose closing has not been mentioned yet. The tray writes these too.
+    public string SourceName { get; set; } = "";
+    public string SourceStarted { get; set; } = "";
+    public string ClosedSource { get; set; } = "";
+    public bool ManualRouting { get; set; }
     public long HostSettingsVersion { get; set; }
     public int Buffering { get; set; } = 3;
     public int CpuSavings { get; set; }
@@ -37,6 +42,7 @@ public sealed class UiPreferences
         Capture = Capture, SourcePid = SourcePid, Buffering = Math.Clamp(Buffering, 0, 4), AmplificationDb = Math.Clamp(AmplificationDb, 0, 20), SetupCompleted = SetupCompleted, CloseToTray = CloseToTray,
         CableVolumeDisabledConfirmed = CableVolumeDisabledConfirmed,
         HostSettingsVersion = HostSettingsVersion,
+        SourceName = SourceName ?? "", SourceStarted = SourceStarted ?? "", ClosedSource = ClosedSource ?? "", ManualRouting = ManualRouting,
         PreferredMode = Math.Clamp(PreferredMode,1,3),
         VolumeGuideDismissed = VolumeGuideDismissed,
         OptimizedBackgroundDb = Math.Clamp(OptimizedBackgroundDb, -20, 10),

@@ -31,6 +31,9 @@ struct Locations {
 struct Preferences {
   std::string language = "en", theme = "system", output, source, capture;
   std::uint32_t source_pid = 0;
+  // Which app source_pid was, and the app whose closing has not been mentioned yet.
+  std::string source_name, source_started, closed_source;
+  bool manual_routing = false;
   std::uint64_t settings_version = 0;
   bool compact = false;
   int interface_scale = 0;  // percent; 0 means not chosen yet

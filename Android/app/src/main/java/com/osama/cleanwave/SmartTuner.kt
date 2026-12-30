@@ -7,6 +7,10 @@ internal class SmartTuner(start: Int) {
         private set
     var cpu = 0
         private set
+    /** Maximum buffering and CPU savings are both in use, and the gaps still go on. */
+    var exhausted = false
+        private set
+    private var spent = 0
     private var lastPoll = -1L
     private var packets = 0L
     private var gaps = 0L
@@ -35,12 +39,18 @@ internal class SmartTuner(start: Int) {
             // A burst may justify extra headroom. Require separate bad windows
             // at maximum reserve before reducing model cadence.
             if (bad < 2 && (delta < 3 || profile == 3)) return
-            if (profile < 3) profile++ else cpu = (cpu + 1).coerceAtMost(3)
+            if (profile < 3) profile++
+            else if (cpu < 3) cpu++
+            else if (++spent >= 2) exhausted = true
             bad = 0
             nextChange = now + 5000
         } else {
             stable += elapsed
-            if (stable >= 8000) bad = 0
+            if (stable >= 8000) {
+                bad = 0
+                spent = 0
+                exhausted = false
+            }
             if (stable >= (if (cpu > 0) 20000 else 45000)) {
                 if (cpu > 0) cpu-- else if (profile > floor) profile--
                 stable = 0

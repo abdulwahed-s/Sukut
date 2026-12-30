@@ -5,7 +5,6 @@ import android.content.Intent
 import android.os.SystemClock
 import android.view.Choreographer
 import android.view.View
-import android.widget.CompoundButton
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -25,20 +24,22 @@ class SmartPanelMotionTest {
             for (language in listOf("en", "ar")) {
                 UiPrefs.setLanguage(ctx, language)
                 val page = ins.openQaScreen(Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-                lateinit var dialog: Dialog; lateinit var panel: View; lateinit var switch: CompoundButton
+                lateinit var dialog: Dialog; lateinit var panel: View
                 ins.runOnMainSync { dialog = EnginePerformance.show(page) }
                 ins.waitForIdleSync(); SystemClock.sleep(1200)
                 ins.runOnMainSync {
                     val root = dialog.window!!.decorView
-                    panel = root.findViewWithTag("engine_performance_choices"); switch = root.findViewWithTag("smart_switch")
+                    panel = root.findViewWithTag("engine_performance_choices")
                 }
+                // The setting moves the panel. Switching off by hand asks first; that has its own test.
+                fun flip() = CleanerPrefs.setSmart(ctx, !CleanerPrefs.smart(ctx))
                 fun height(): Int { var h = 0; ins.runOnMainSync { h = panel.height }; return h }
                 fun toggle(): List<Int> {
                     val seen = ArrayList<Int>(); val watch = object : Choreographer.FrameCallback {
                         val began = SystemClock.uptimeMillis()
                         override fun doFrame(now: Long) { seen += panel.height; if (SystemClock.uptimeMillis() - began < 1500) Choreographer.getInstance().postFrameCallback(this) }
                     }
-                    ins.runOnMainSync { switch.performClick(); Choreographer.getInstance().postFrameCallback(watch) }
+                    ins.runOnMainSync { flip(); Choreographer.getInstance().postFrameCallback(watch) }
                     SystemClock.sleep(1900); return seen
                 }
                 val first = height(); val out = toggle(); val second = height(); val back = toggle()
@@ -51,9 +52,9 @@ class SmartPanelMotionTest {
                     assertEquals("never the wrong way: ${way.distinct()}", 0, turned)
                     assertTrue("no jump: ${way.distinct()}", way.zipWithNext { a, b -> abs(b - a) }.max() < abs(first - second) * .45)
                 }
-                repeat(7) { ins.runOnMainSync { switch.performClick() }; SystemClock.sleep(90) }
+                repeat(7) { ins.runOnMainSync { flip() }; SystemClock.sleep(90) }
                 SystemClock.sleep(1800); assertEquals("after 7 quick changes", second, height())
-                ins.runOnMainSync { switch.performClick() }; SystemClock.sleep(1800); assertEquals(first, height())
+                ins.runOnMainSync { flip() }; SystemClock.sleep(1800); assertEquals(first, height())
                 ins.runOnMainSync { dialog.dismiss(); page.finish() }; ins.waitForIdleSync()
             }
         } finally { UiPrefs.setLanguage(ctx, code); CleanerPrefs.setBuffering(ctx, buffering); if (!done) setup.edit().putBoolean("sukut_setup_v1", false).commit() }

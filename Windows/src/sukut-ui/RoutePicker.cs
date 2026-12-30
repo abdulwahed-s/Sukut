@@ -149,7 +149,7 @@ public sealed partial class ShellView
                 loading=false;
                 if(!closed)Fill();
             }
-            catch(Exception e) { if(!closed)message.Text=ErrorText(e.Message); }
+            catch(Exception) { if(!closed)message.Text=DevicesNotRead; }
             finally {loading=false;refresh.IsEnabled=true;}
         }
         search.TextChanged+=(_,_)=>{Fill();scroll.ChangeView(null,0,null,true);};
@@ -167,14 +167,16 @@ public sealed partial class ShellView
         {
             if(pid==_preferences.SourcePid)return;
             if(pid!=0&&!_apps.Exists(a=>a.Pid==pid&&a.Name==picked.Name))return;
-            _preferences.SourcePid=pid;
+            RememberSource(pid,pid==0?"":picked.Name); _preferences.ClosedSource="";
             RenderSourceAppChoices();
+            if(_problem is AudioProblemKind.SourceNeeded or AudioProblemKind.SourceReopen)CloseProblem();
         }
         else if(picked.Device is string id)
         {
             if(id==_preferences.Output || !_outputs.Exists(e=>e.Id==id))return;
             _preferences.Output=id;
             RenderEngineRow();
+            if(_problem==AudioProblemKind.Output)CloseProblem();
             if(setup)RenderSetupOutput();
         }
         Save();

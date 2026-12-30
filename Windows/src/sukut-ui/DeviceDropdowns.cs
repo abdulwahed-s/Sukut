@@ -9,6 +9,7 @@ public sealed partial class ShellView
     private Task<EngineState>? _dropdownRefresh;
     private Task? _routingRefresh;
     private bool _routingAppsRequested;
+    private string DevicesNotRead => L("Couldn’t read the audio devices. Try again.", "تعذّرت قراءة أجهزة الصوت. حاول مجددًا.");
 
     private void Routing_DropDownOpened(object sender, object args)
     {
@@ -44,6 +45,6 @@ public sealed partial class ShellView
                 await LoadApps();
             }
         }
-        catch (Exception error) { if (!_quitting) Error(error.Message); }
+        catch (Exception) { if (!_quitting && _page is 0 or 1) Note(DevicesNotRead); }
     }
 }

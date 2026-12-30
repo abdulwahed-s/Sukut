@@ -206,6 +206,7 @@ EngineStatus EngineStatus::Parse(const std::string& text, const EngineStatus& pr
   EngineStatus s;
   s.endpoints = previous.endpoints;
   s.endpoints_version = previous.endpoints_version;
+  s.cable_state = previous.cable_state;
   const auto parsed = json::Parse(text);
   if (!parsed) return s;
   const auto& v = *parsed;
@@ -222,8 +223,10 @@ EngineStatus EngineStatus::Parse(const std::string& text, const EngineStatus& pr
   if (const auto* list = v.Find("endpoints"); list && list->kind == json::Value::Kind::Array) {
     s.endpoints.clear();
     for (const auto& e : list->items)
-      s.endpoints.push_back({e.Str("id"), e.Str("name"), static_cast<int>(e.Num("flow")), e.Num("virtual") != 0});
+      s.endpoints.push_back({e.Str("id"), e.Str("name"), static_cast<int>(e.Num("flow")), e.Num("virtual") != 0,
+                             e.Str("cable"), !e.Str("sukutCableAdapter").empty()});
     s.endpoints_version = static_cast<std::int64_t>(v.Num("endpointsVersion", -1));
+    s.cable_state = v.Str("cableState");
   }
   return s;
 }

@@ -278,10 +278,15 @@ endif()
 
 # Always-running native host (Sukut.exe): engine, tray, Fluent flyout and the
 # pipe the WinUI window (SukutWindow.exe) uses. Static CRT, no GUI runtime.
+# Visual Studio leaves this manifest out (/MANIFEST:NO), but Ninja would embed it. The ARM program stays like the
+# tested x64 one: main.cpp sets the display scaling itself.
+if(NOT CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64")
+    set(SUKUT_HOST_MANIFEST src/sukut-host/SukutHost.manifest)
+endif()
 add_executable(SukutHost WIN32
     src/sukut-host/main.cpp src/sukut-host/Common.cpp src/sukut-host/Engine.cpp
     src/sukut-host/Json.cpp src/sukut-host/TrayPopup.cpp src/sukut-host/TrayCatalog.cpp
-    src/sukut-host/SukutHost.manifest src/sukut-launcher/resources.rc)
+    src/sukut-host/TrayToast.cpp ${SUKUT_HOST_MANIFEST} src/sukut-launcher/resources.rc)
 target_include_directories(SukutHost PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_compile_definitions(SukutHost PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
 target_link_libraries(SukutHost PRIVATE shell32 comctl32 dwmapi d2d1 dwrite ole32 advapi32 user32 runtimeobject)
@@ -308,7 +313,12 @@ if(MSVC)
   target_link_options(SukutHost PRIVATE /MANIFEST:NO)
   # Direct2D/DirectWrite load only when the tray flyout first opens.
   target_link_options(SukutHost PRIVATE /DELAYLOAD:d2d1.dll /DELAYLOAD:dwrite.dll)
-  target_link_libraries(SukutHost PRIVATE delayimp)
+  if(CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64")
+    # The same helper from Microsoft's source, which comes with the compiler.
+    target_sources(SukutHost PRIVATE src/sukut-host/DelayLoadArm.cpp)
+  else()
+    target_link_libraries(SukutHost PRIVATE delayimp)
+  endif()
 endif()
 
 set(SUKUT_UI_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/build/sukut-0.2.27" CACHE PATH "Sukut WinUI application directory")

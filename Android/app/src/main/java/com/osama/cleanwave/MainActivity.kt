@@ -178,12 +178,14 @@ class MainActivity : Activity() {
         fun stillRelevant() = !CleanerPrefs.smart(this) && CleanerService.isAlive && CleanerPrefs.isEnabled(this) &&
             CleanerPrefs.buffering(this) == 3 && !CleanerPrefs.lowCpuMode(this)
         if (!stillRelevant() || cpuConfirmation?.isShowing == true) return
-        cpuConfirmation = EnginePerformance.confirmCpuSavings(this, 1) {
+        val save = {
             if (stillRelevant()) {
                 CleanerPrefs.setCpuLevel(this, 1)
                 refresh()
             }
-        }.also { opened ->
+        }
+        if (CleanerPrefs.skipCpuConfirmation(this)) { save(); return }
+        cpuConfirmation = EnginePerformance.confirmCpuSavings(this, 1, save).also { opened ->
             opened.setOnDismissListener { if (cpuConfirmation === opened) cpuConfirmation = null }
         }
     }

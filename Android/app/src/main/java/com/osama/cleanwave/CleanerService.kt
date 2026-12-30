@@ -79,11 +79,31 @@ class CleanerService : Service() {
     private val audio by lazy { getSystemService(android.media.AudioManager::class.java) }
     private val disconnect = object : android.media.AudioDeviceCallback() {
         override fun onAudioDevicesRemoved(devices: Array<out android.media.AudioDeviceInfo>) {
+            pauseIfUnplugged(devices)
             // Some vendor tracks lose their routing callback when a headset disappears.
             if (outputClass == 1 && devices.any { it.isSink && it.id == activeDevice } && !submixRoute)
                 settleRoute()
         }
     }
+    /** The headphones just left, when the new route is reported before Android lists the removal. */
+    private var leftDevice = -1
+    private var leftClass = 0
+    private var leftAt = 0L
+    private var soundPlaying = false
+    private fun pauseIfUnplugged(devices: Array<out android.media.AudioDeviceInfo>) {
+        // Without an audio policy Android still sends its own message.
+        if (submixRoute || playback != null || !routeStarted) return
+        val recent = SystemClock.elapsedRealtime() - leftAt < 3_000
+        val current = devices.any { it.isSink && it.id == activeDevice }
+        val removed = current || recent && devices.any { it.isSink && it.id == leftDevice }
+        val left = audio.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS).map { CleanerPrefs.outputClass(it.type) }
+        if (!UnpluggedPause.needed(removed, if (current) outputClass else leftClass, left, soundPlaying)) return
+        leftAt = 0
+        Log.i("CleanWaveAudio", "Headphones disconnected; pausing the player")
+        for (action in intArrayOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP))
+            audio.dispatchMediaKeyEvent(android.view.KeyEvent(action, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE))
+    }
+    private val outputRepair = OutputRepair()
     private fun settleRoute() {
         repair.routeChanged(SystemClock.elapsedRealtime())
         PlaybackAlerts.clearAdvice(this)
@@ -255,6 +275,7 @@ class CleanerService : Service() {
                 val optionsChanged = CleanerPrefs.observeOutputRoute(this@CleanerService, deviceId, deviceType)
                 val kind = CleanerPrefs.outputClass(deviceType)
                 val moved = outputClass >= 0 && kind != outputClass
+                if (moved) { leftDevice = activeDevice; leftClass = outputClass; leftAt = SystemClock.elapsedRealtime() }
                 activeDevice = deviceId
                 outputClass = kind
                 // Bluetooth, speaker, wired: Android moves the playing track, but its queued
@@ -303,6 +324,7 @@ class CleanerService : Service() {
                 if (destroyed || stopRequested || CleanerPrefs.cancelledStart(this@CleanerService)) return
                 if (playback != null && metrics.contains("speech_output=true") &&
                     metrics.contains("routed_output_type=2;")) speakerProbe?.speakerSignal = true
+                soundPlaying = detail != PrivilegedAudioService.STANDBY_STATUS
                 CleanerPrefs.setStatus(this@CleanerService, "Active", detail)
                 if (metrics.isNotBlank()) { submixRoute = metrics.contains("route=submix_fallback"); recordRecovery(metrics) }
                 val bypassed = detail.startsWith("AI temporarily bypassed")
@@ -459,9 +481,20 @@ class CleanerService : Service() {
             val stage = if (activeSmart) 5 else if (buffer == 3 && CleanerPrefs.lowCpuMode(this)) 4 else buffer
             if (alertGate.shouldAlert(now, trouble, stage)) PlaybackAlerts.gaps(this)
         }
-        healStarvedRoute(now, packets, underruns, metrics)
+        if (!healShortOutput(now, metrics)) healStarvedRoute(now, packets, underruns, metrics)
         lastUnderruns = underruns
         lastFallbacks = fallbacks; lastRecoveries = recoveries; lastProbeFailures = failures
+    }
+
+    /** An output that cannot grow, or one that Smart mode could not calm, needs a new one. */
+    private fun healShortOutput(now: Long, metrics: String): Boolean {
+        if (switchingMode || submixRoute || playback != null || stopRequested || destroyed || failed || speakerProbe != null) return false
+        val short = outputRepair.tryShort(now, metrics.contains("; output_short=true"))
+        if (!short && !outputRepair.tryLastResort(now, metrics.contains("; smart_exhausted=true"))) return false
+        Log.i("CleanWaveAudio", if (short) "Output has too little room; rebuilding" else "Smart mode has nothing left to try; rebuilding once")
+        repair.routeChanged(now)
+        scheduleRestart(0)
+        return true
     }
 
     /** Recreating a live track introduces its own gap. Only repair a stalled output. */

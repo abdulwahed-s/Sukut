@@ -97,6 +97,8 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
     // Called under the route lock by the existing health poll, never by the PCM thread.
     private void tunePlayback(String metrics) {
         if (tuner == null || audioTrack == null || processor == null || !running.get()) return;
+        // More buffering or less model work cannot help an output that cannot grow; the app rebuilds it.
+        if (outputShort(audioTrack)) return;
         tuner.sample(android.os.SystemClock.elapsedRealtime(), metrics, audioTrack.getUnderrunCount(), processor.isStandby());
         int target = tuner.getProfile();
         if (target != bufferingProfile) {
@@ -122,6 +124,16 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
     private volatile int sourceUid = -1;
     private int sampleRate = 48000;
     private int minimumOutputFrames;
+    /** Frames asked for when the current track was built; 0 when a short output is not checked. */
+    private int requestedOutputFrames;
+    /**
+     * MediaTek phones (seen on the Xiaomi 14T Pro) cut a fast track to 512 frames while Bluetooth
+     * is still closing: "Change frameCount from 7296 to 512 for A2dp output". The track keeps that
+     * size for life, and setBufferSizeInFrames quietly stays inside it. Wait for a full one, then
+     * use a normal track, which is not cut.
+     */
+    private static final int FAST_TRACK_TRIES = 4;
+    private static final long FAST_TRACK_WAIT_MS = 350;
     private int normalOutputFloorFrames;
     private int bluetoothOutputFloorFrames;
     private final AudioTimestamp captureTimestamp = new AudioTimestamp();
@@ -472,6 +484,8 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
                     + (audioRecord == null ? "" : "; capture_capacity_frames=" + audioRecord.getBufferSizeInFrames())
                     + (audioRecord == null ? "" : "; capture_input_type=" + deviceType(audioRecord.getRoutedDevice()))
                     + (pipeline == null ? "" : pipeline.queueMetrics())
+                    + "; output_short=" + (running.get() && outputShort(audioTrack))
+                    + "; smart_exhausted=" + (tuner != null && tuner.getExhausted())
                     + "; smart=" + smartMode + "; buffering=" + bufferingProfile + "; amplification_db=" + amplificationDb
                     + "; silent_recovery=" + silentRecovery + "; effects_compatibility=" + effectsCompatibility
                     + "; recording_capture=" + (recordingExcluded?"output_excluded":recordingRouter==null?"idle":recordingRouter.status())
@@ -699,6 +713,17 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
             HiddenApiBypass.invoke(AudioTrack.Builder.class, trackBuilder, "setContext", audioContext);
         }
         audioTrack = trackBuilder.build();
+        requestedOutputFrames = submixFallback ? 0 : requested / (CHANNELS * BYTES_PER_SAMPLE);
+        for (int tries = 1; outputShort(audioTrack); tries++) {
+            boolean fast = !effectsCompatibility && tries < FAST_TRACK_TRIES;
+            Log.w("CleanWaveAudio", "Short output: " + audioTrack.getBufferCapacityInFrames() + " of "
+                    + requestedOutputFrames + " frames; " + (fast ? "trying again" : "using a normal track"));
+            audioTrack.release();
+            if (fast) android.os.SystemClock.sleep(FAST_TRACK_WAIT_MS);
+            else trackBuilder.setPerformanceMode(AudioTrack.PERFORMANCE_MODE_NONE);
+            audioTrack = trackBuilder.build();
+            if (!fast) break;
+        }
         // Fallback route: Sukut's output is media too and would be sent into the submix and loop
         // back. Pin it to the real speaker/headphones before play(), and again when devices change.
         if (submixFallback) {
@@ -795,6 +820,12 @@ public final class PrivilegedAudioService extends ICleanWaveService.Stub {
         if (device == null || device.getType() == AudioDeviceInfo.TYPE_UNKNOWN) return;
         try { routeObserver.onOutputRouteChanged(device.getId(), device.getType()); }
         catch (android.os.RemoteException unavailable) { routeObserver = null; }
+    }
+
+    /** True when Android gave this track less room than asked for and less than playback needs now. */
+    private boolean outputShort(AudioTrack track) {
+        return track != null && requestedOutputFrames > 0
+                && track.getBufferCapacityInFrames() < Math.min(requestedOutputFrames, outputBufferFrames());
     }
 
     private int capacityFrames() {

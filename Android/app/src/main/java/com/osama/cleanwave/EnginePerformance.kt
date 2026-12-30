@@ -150,7 +150,7 @@ internal object EnginePerformance {
         levels = SegmentedChoice(activity, cpuLabels.map(activity::getString),
             CleanerPrefs.activeCpuLevel(activity), keepHorizontal = true) { which ->
             if (!applying) {
-                if (which > 0 && !CleanerPrefs.lowCpuMode(activity)) {
+                if (which > 0 && !CleanerPrefs.lowCpuMode(activity) && !CleanerPrefs.skipCpuConfirmation(activity)) {
                     // SegmentedChoice paints a tap immediately. Keep Off selected until confirmed.
                     levels.select(0)
                     confirmation?.dismiss()
@@ -248,10 +248,23 @@ internal object EnginePerformance {
         }
         smart.setOnCheckedChangeListener { _, checked ->
             if (!applying) {
-                CleanerPrefs.setSmart(activity, checked)
-                refresh()
-                if (checked) DeviceCalibration.start(activity)
-                onChanged()
+                if (checked) {
+                    CleanerPrefs.setSmart(activity, true)
+                    refresh()
+                    DeviceCalibration.start(activity)
+                    onChanged()
+                } else {
+                    // Asked every time. The switch stays on until the answer.
+                    applying = true; smart.isChecked = true; applying = false
+                    confirmation?.dismiss()
+                    confirmation = confirmSmartOff(activity) {
+                        if (panel.isAttachedToWindow && CleanerPrefs.smart(activity)) {
+                            CleanerPrefs.setSmart(activity, false)
+                            refresh()
+                            onChanged()
+                        }
+                    }
+                }
             }
         }
         val tuningChanged: () -> Unit = { updateReadings() }
@@ -406,12 +419,14 @@ internal object EnginePerformance {
             R.drawable.ic_music_filter, R.string.cpu_confirm_warning).apply {
             tag = "cpu_confirmation"
         }
+        val skip = skipSwitch(activity, ui, content, "skip_cpu_confirmation")
         val actions = LinearLayout(activity).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(ui.button(R.string.cpu_keep_off, 0, MobileUi.Tone.FILLED) { dialog?.dismiss() },
                 LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = ui.actionGapPx })
             addView(ui.button(R.string.cpu_use_level, 0, MobileUi.Tone.PLAIN) {
                 dialog?.dismiss()
+                if (skip.isChecked) CleanerPrefs.rememberSkipCpuConfirmation(activity)
                 onConfirm()
             }.apply {
                 text = activity.getString(R.string.cpu_use_level, activity.getString(cpuLabels[level]))
@@ -420,28 +435,50 @@ internal object EnginePerformance {
         return ui.sheet(content, actions).also { dialog = it }
     }
 
+    /** Adds "Don't show me this again" under a confirmation. */
+    private fun skipSwitch(activity: Activity, ui: MobileUi, content: LinearLayout, name: String): SukutSwitch {
+        val label = activity.getString(R.string.effects_skip_confirmation)
+        val skip = SukutSwitch(activity).apply { tag = name; contentDescription = label }
+        content.addView(ui.notice(ui.palette.cardAlt).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPaddingRelative(ui.dp(14), 0, ui.dp(14), 0)
+            addView(ui.text(label, 14f), LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = ui.dp(10) })
+            addView(skip, LinearLayout.LayoutParams(-2, -2))
+        }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(12) })
+        return skip
+    }
+
+    /** Smart mode is the recommended choice, so switching it off always asks. It has no "don't show again". */
+    fun confirmSmartOff(activity: Activity, onConfirm: () -> Unit): Dialog {
+        val ui = MobileUi(activity)
+        var dialog: Dialog? = null
+        val content = confirmationContent(activity, ui, R.drawable.ic_smart_brain,
+            R.string.smart_off_title, R.string.smart_off_advice,
+            R.drawable.ic_music_filter, R.string.smart_off_warning).apply {
+            tag = "smart_off_confirmation"
+        }
+        val actions = LinearLayout(activity).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            addView(ui.button(R.string.smart_keep_on, 0, MobileUi.Tone.FILLED) { dialog?.dismiss() },
+                LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = ui.actionGapPx })
+            addView(ui.button(R.string.smart_turn_off, 0, MobileUi.Tone.PLAIN) {
+                dialog?.dismiss()
+                onConfirm()
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        return ui.sheet(content, actions).also { dialog = it }
+    }
+
     private fun confirmPhoneEffects(activity: Activity, onConfirm: (Boolean) -> Unit): Dialog {
         val ui = MobileUi(activity)
         var dialog: Dialog? = null
-        val skipLabel = activity.getString(R.string.effects_skip_confirmation)
-        val skip = SukutSwitch(activity).apply {
-            tag = "skip_phone_effects_confirmation"
-            contentDescription = skipLabel
-        }
         val content = confirmationContent(activity, ui, R.drawable.ic_headphones,
             R.string.enable_phone_effects_title, R.string.enable_phone_effects_message,
             R.drawable.ic_delay, R.string.enable_phone_effects_delay).apply {
             tag = "phone_effects_confirmation"
-            addView(ui.notice(ui.palette.cardAlt).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPaddingRelative(ui.dp(14), 0, ui.dp(14), 0)
-                addView(ui.text(skipLabel, 14f), LinearLayout.LayoutParams(0, -2, 1f).apply {
-                    marginEnd = ui.dp(10)
-                })
-                addView(skip, LinearLayout.LayoutParams(-2, -2))
-            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = ui.dp(12) })
         }
+        val skip = skipSwitch(activity, ui, content, "skip_phone_effects_confirmation")
         val actions = LinearLayout(activity).apply {
             orientation = LinearLayout.HORIZONTAL
             addView(ui.button(R.string.cancel, 0, MobileUi.Tone.PLAIN) { dialog?.dismiss() },

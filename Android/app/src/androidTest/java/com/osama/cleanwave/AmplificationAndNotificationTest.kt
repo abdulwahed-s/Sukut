@@ -144,17 +144,30 @@ class AmplificationAndNotificationTest {
         try {
             for (keep in listOf(true, false)) {
                 audio.edit().putBoolean(CleanerPrefs.SMART, !keep).commit(); ui.edit().remove("welcome_061_seen").putBoolean("welcome_060_seen", false).commit() // someone from before 0.6.0
+                lateinit var dialog: android.app.Dialog; lateinit var root: View; lateinit var smart: SukutSwitch
                 onMain {
-                    val dialog = ReleaseWelcome.show(page, MobileUi(page)); val root = dialog.window!!.decorView
-                    val smart = root.findViewWithTag<SukutSwitch>("welcome_smart")
+                    dialog = ReleaseWelcome.show(page, MobileUi(page)); root = dialog.window!!.decorView
+                    smart = root.findViewWithTag("welcome_smart")
                     assertTrue("On by default", smart.isChecked)
-                    if (!keep) smart.performClick()
+                    if (!keep) { smart.performClick(); assertTrue("Stays on until the answer", smart.isChecked) }
+                }
+                if (!keep) { answer(page.getString(R.string.smart_off_title), page.getString(R.string.smart_turn_off)); onMain { assertFalse(smart.isChecked) } }
+                onMain {
                     views(root).first { (it as? android.widget.TextView)?.text == page.getString(R.string.welcome_continue_060) }.performClick()
                     assertFalse(dialog.isShowing)
                 }
                 assertEquals(keep, CleanerPrefs.smart(context)); assertFalse(UiPrefs.needsWelcome(context))
             }
         } finally { ui.edit().putBoolean("welcome_060_seen", knew).commit(); onMain { page.finish() } }
+    }
+    /** Waits for a pop-up and presses one of its buttons. */
+    private fun answer(title: String, button: String) {
+        val popup = requireNotNull((1..60).firstNotNullOfOrNull { SystemClock.sleep(50); ins.sukutWindowWith(title) }) { "Never opened: $title" }
+        SystemClock.sleep(400)
+        var node = popup.findAccessibilityNodeInfosByText(button).last { it.text?.toString() == button || it.contentDescription?.toString() == button }
+        while (!node.isClickable) node = node.parent
+        assertTrue(node.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK))
+        SystemClock.sleep(700); ins.waitForIdleSync()
     }
     private fun views(v: View): List<View> = buildList { add(v); if (v is ViewGroup) for (i in 0 until v.childCount) addAll(views(v.getChildAt(i))) }
 

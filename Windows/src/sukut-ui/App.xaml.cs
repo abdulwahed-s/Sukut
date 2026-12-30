@@ -35,7 +35,7 @@ public partial class App : Application
         }
         try
         {
-            if (AppLocations.IsPackaged && !System.Runtime.Intrinsics.X86.Avx.IsSupported)
+            if (AppLocations.IsPackaged && System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.X64 && !System.Runtime.Intrinsics.X86.Avx.IsSupported)
                 throw new PlatformNotSupportedException("Sukut requires an x64 processor with AVX support.\nيتطلب سُكوت معالجًا بمعمارية x64 يدعم AVX.");
             _window = new MainWindow();
             // A handled WinUI close means hide-to-tray, not process shutdown.
