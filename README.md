@@ -23,7 +23,7 @@ Sukut mutes music from app audio while keeping speech. It works in real time, on
 | Platform | Download | Needs |
 | --- | --- | --- |
 | Windows | [ZIP 0.6.2](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-30/Sukut-0.6.2-Windows-x64.zip) | Windows 10/11, x64, [VB-CABLE](https://vb-audio.com/Cable/) |
-| Android | [APK 0.6.2](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-30/Sukut-0.6.2-code105-Android-arm64.apk) | Android 10+, ARM64 |
+| Android | [APK 0.6.2](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-30/Sukut-0.6.2-code106-Android-arm64.apk) | Android 10+, ARM64 |
 | Linux | [Flatpak 0.6.1](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-30/Sukut-0.6.1-x86_64.flatpak) · [.deb 0.6.1](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-30/sukut_0.6.1-1_amd64.deb) | x64, PipeWire. See [package requirements](Linux/README.md#packages) |
 
 [Android speaker test and playback settings](docs/Android-playback.md) · [Android PC activation and Windows USB troubleshooting](docs/Android-activation.md) · [Android release build guide](docs/Android-release-builds.md)

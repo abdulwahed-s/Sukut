@@ -25,5 +25,5 @@
     <string name="guide_wireless_title">Turn on Wireless debugging</string>
     <string name="guide_wireless_body">Connect to Wi-Fi. Approve the network if asked, then return here.</string>
     <string name="guide_open_wireless">Open Wireless debugging</string>
-    <string name="guide_manual_pair_short">Open Pair device with pairing code. Leave it open and enter the six digits through Sukut’s notification.</string>
+    <string name="guide_manual_pair_short">Choose Pair device with pairing code and keep it open. Enter its six digits in this notification:</string>
 </resources>

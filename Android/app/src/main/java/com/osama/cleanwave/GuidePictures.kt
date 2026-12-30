@@ -12,8 +12,7 @@ internal object GuidePictures {
     enum class Picture(val file: String, val title: Int) {
         DEVELOPER("developer.webp", R.string.guide_picture_usb),
         WIRELESS("wireless.webp", R.string.guide_picture_wireless),
-        PAIRING("pairing.webp", R.string.guide_picture_pairing),
-        NOTIFICATION("notification.webp", R.string.guide_picture_notification)
+        PAIRING("pairing.webp", R.string.guide_picture_pairing)
     }
     fun button(activity: Activity, picture: Picture): View {
         val ui = MobileUi(activity)

@@ -11,6 +11,20 @@ internal object ActivationStatus {
         return ThemeColors.readableAccent(if(dark)0xFF8BD5A7.toInt() else 0xFF247449.toInt(),background,dark)
     }
     const val DEVELOPER=0; const val USB=1; const val WORKER=2; const val WIRELESS=3
+    /** The audio worker's state on one line, for pages where it is only a side note. */
+    fun pill(activity:Activity):LinearLayout {
+        val ui=MobileUi(activity)
+        val ready=WorkerConnection.ready
+        val color=if(ready)readyColor(activity,ui.cardColor) else ui.warning
+        return LinearLayout(activity).apply {
+            tag="activation_status_$WORKER";gravity=Gravity.CENTER_VERTICAL
+            background=ui.rounded(ThemeColors.mix(ui.cardColor,color,.10f),12)
+            setPadding(ui.dp(10),ui.dp(6),ui.dp(10),ui.dp(6))
+            contentDescription=activity.getString(R.string.status_worker)+". "+activity.getString(if(ready)R.string.status_ready else R.string.status_activation_needed)
+            addView(ui.icon(R.drawable.ic_worker,color,16))
+            addView(ui.text(if(ready)R.string.status_ready else R.string.status_activation_needed,12f,true,color).apply {importantForAccessibility=android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO},LinearLayout.LayoutParams(-2,-2).apply {marginStart=ui.dp(6)})
+        }
+    }
     fun card(activity:Activity,vararg indices:Int, explainMissing: Boolean = false):LinearLayout {
         val ui=MobileUi(activity)
         val labels=intArrayOf(R.string.status_developer,R.string.status_usb,R.string.status_worker,R.string.status_wireless)

@@ -300,17 +300,23 @@ internal object WorkerGuide {
                     title(R.string.guide_phone_ready_title, R.drawable.ic_worker)
                     statuses(0,3,2)
                 } else {
-                    title(R.string.guide_pair_title, R.drawable.ic_pair_key)
-                    statuses(2)
+                    // The status sits beside the icon, so the page keeps one card and one main button.
+                    content.addView(LinearLayout(activity).apply {
+                        gravity = Gravity.CENTER_VERTICAL
+                        addView(ui.icon(R.drawable.ic_pair_key, ui.accent, 30), LinearLayout.LayoutParams(ui.dp(30), ui.dp(30)))
+                        addView(View(activity), LinearLayout.LayoutParams(0, 1, 1f))
+                        addView(ActivationStatus.pill(activity))
+                    }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(12) })
+                    content.addView(ui.text(R.string.guide_pair_title, 25f, true).apply { isAccessibilityHeading = true })
                     val result = LocalActivationState.message
                     if (result == R.string.local_pair_failed || LocalActivationState.busy) body(result)
                     if (!LocalActivationState.busy) {
                         if (result != R.string.local_pair_failed) body(R.string.guide_manual_pair_short)
-                        action(R.string.local_pair_button,R.drawable.ic_pair_key,true,"guide_pair_phone",pair)
-                        if (!DeveloperOptionsControl.wirelessEnabled(activity))
-                            action(R.string.guide_open_wireless, R.drawable.ic_setup_wireless) { AudioTools.openWirelessDebugging(activity, 704) }
-                    } else action(R.string.cancel, R.drawable.ic_info) { cancelPair() }
-                    picture(GuidePictures.Picture.NOTIFICATION)
+                    }
+                    content.addView(PairingNotice.view(activity), LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = ui.dp(16) })
+                    // Pairing opens Wireless debugging by itself, also when it is still off.
+                    if (!LocalActivationState.busy) action(R.string.local_pair_button,R.drawable.ic_pair_key,true,"guide_pair_phone",pair)
+                    else action(R.string.cancel, R.drawable.ic_info) { cancelPair() }
                 }
             }
         }}

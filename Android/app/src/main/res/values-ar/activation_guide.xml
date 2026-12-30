@@ -10,6 +10,7 @@
  <string name="guide_picture_usb">صورة إعداد تصحيح أخطاء USB</string>
  <string name="guide_picture_wireless">صورة إعداد تصحيح الأخطاء اللاسلكي</string>
  <string name="guide_picture_pairing">صورة نافذة رمز الإقران</string>
- <string name="guide_picture_notification">صورة إشعار سُكوت</string>
+ <string name="guide_notice_now">الآن</string>
+ <string name="guide_notice_description">إشعار سُكوت وفيه زر إدخال رمز الإقران</string>
  <string name="guide_photo_note">مثال حقيقي من الهاتف مع طمس البيانات الحساسة. قد تختلف واجهة هاتفك قليلًا.</string>
 </resources>

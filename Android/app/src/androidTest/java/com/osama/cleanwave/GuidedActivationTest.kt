@@ -176,6 +176,10 @@ class GuidedActivationTest {
                 assertEquals(page.getString(R.string.watch_phone_tutorial),
                     controls.single { it.tag == "guide_phone_video" }.contentDescription.toString())
                 assertTrue(controls.single { it.tag == "guide_pair_phone" }.performClick())
+                assertTrue("The notification is shown on the page", controls.any { it.tag == "guide_notice" })
+                assertTrue("The worker's state stays visible", controls.any { it.tag == "activation_status_2" })
+                assertFalse("One way to continue", controls.any { it.tag?.toString()?.startsWith("guide_picture_") == true ||
+                    (it as? android.widget.TextView)?.text == page.getString(R.string.guide_open_wireless) })
                 assertFalse(controls.filterIsInstance<android.widget.TextView>().any {
                     it.text == page.getString(R.string.local_already_paired) || it.text == page.getString(R.string.local_manual_port)
                 })
@@ -623,6 +627,7 @@ class GuidedActivationTest {
     @Test fun capturePolishedPhoneStepsWhenRequested() = preservingPreferences {
         assumeTrue(InstrumentationRegistry.getArguments().getString("captureGuidedActivation")=="true")
         assumeFalse(WorkerConnection.ready)
+        InstrumentationRegistry.getArguments().getString("captureTheme")?.let {UiPrefs.setTheme(context,it.toInt())}
         for(language in listOf("en","ar")) {
             UiPrefs.setLanguage(context,language);UiPrefs.setActivationMethod(context,WorkerGuide.PHONE)
             val page=launch(LocalActivationActivity::class.java, startStep = WorkerGuide.PHONE_PAIR);val binder=Binder()
@@ -633,7 +638,7 @@ class GuidedActivationTest {
             }
             try {
                 ins.runOnMainSync {
-                    val photo=byTag(page,"guide_picture_notification")
+                    val photo=byTag(page,"guide_notice")
                     assertTrue((photo.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin>=12*context.resources.displayMetrics.density)
                 }
                 capture("pair")

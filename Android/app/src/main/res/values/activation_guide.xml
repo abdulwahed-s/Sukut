@@ -10,6 +10,7 @@
  <string name="guide_picture_usb">See USB debugging screen</string>
  <string name="guide_picture_wireless">See Wireless debugging screen</string>
  <string name="guide_picture_pairing">See pairing code screen</string>
- <string name="guide_picture_notification">Find Sukut’s notification</string>
+ <string name="guide_notice_now">now</string>
+ <string name="guide_notice_description">Sukut’s notification, with the button Enter pairing code</string>
  <string name="guide_photo_note">Real phone example. Sensitive details are blurred. Your phone may look slightly different.</string>
 </resources>

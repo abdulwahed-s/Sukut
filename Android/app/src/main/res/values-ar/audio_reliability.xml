@@ -25,5 +25,5 @@
     <string name="guide_wireless_title">فعّل تصحيح الأخطاء اللاسلكي</string>
     <string name="guide_wireless_body">اتصل بشبكة Wi-Fi ووافق عليها إذا طُلب منك ذلك، ثم عُد إلى هنا.</string>
     <string name="guide_open_wireless">فتح تصحيح الأخطاء اللاسلكي</string>
-    <string name="guide_manual_pair_short">اختر «إقران الجهاز باستخدام رمز الإقران». أبقِ النافذة مفتوحة وأدخل الأرقام الستة من إشعار سُكوت.</string>
+    <string name="guide_manual_pair_short">اختر «إقران الجهاز باستخدام رمز الإقران» وأبقِ النافذة مفتوحة، ثم أدخل أرقامها الستة في هذا الإشعار:</string>
 </resources>

@@ -27,7 +27,7 @@
 | المنصة | التنزيل | المتطلبات |
 | --- | --- | --- |
 | ويندوز | [ZIP 0.6.2](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-30/Sukut-0.6.2-Windows-x64.zip) | ويندوز 10 أو 11، ومعمارية x64، و[VB-CABLE](https://vb-audio.com/Cable/) |
-| أندرويد | [APK 0.6.2](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-30/Sukut-0.6.2-code105-Android-arm64.apk) | أندرويد 10 أو أحدث، ومعمارية ARM64 |
+| أندرويد | [APK 0.6.2](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-30/Sukut-0.6.2-code106-Android-arm64.apk) | أندرويد 10 أو أحدث، ومعمارية ARM64 |
 | لينكس | [Flatpak 0.6.1](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-30/Sukut-0.6.1-x86_64.flatpak) · [.deb 0.6.1](https://github.com/altarafiyah/Sukut/releases/download/release-2026-12-30/sukut_0.6.1-1_amd64.deb) | معمارية x64، وPipeWire. راجع [متطلبات الحزم](Linux/README.md#packages) |
 
 [اختبار الصوت وإعدادات التشغيل](docs/Android-playback.md) · [تفعيل أندرويد بالكمبيوتر وحل مشاكل الاتصال](docs/Android-activation.md) · [دليل بناء إصدار أندرويد](docs/Android-release-builds.md)
