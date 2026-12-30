@@ -227,7 +227,8 @@ struct IntroView: View {
             switch tour.step {
             case 0:
                 Color.clear.frame(width: 270, height: 200).contentShape(.rect)
-                    .gesture(DragGesture(minimumDistance: 0).onChanged { _ in if tour.formed, !tour.on { tour.world.held = true } }.onEnded { _ in tour.world.held = false })
+                    // Without motion the picture rests and can't fill up, so a touch is enough.
+                    .gesture(DragGesture(minimumDistance: 0).onChanged { _ in if tour.on { return }; if still { tour.light() } else if tour.formed { tour.world.held = true } }.onEnded { _ in tour.world.held = false })
                     .accessibilityElement().accessibilityLabel(L("Turn Sukut on", "تشغيل سُكوت")).accessibilityAddTraits(.isButton).accessibilityAction { tour.light() }.accessibilityHidden(tour.on).accessibilityIdentifier("tour-letter")
                     .position(space.letter)
             case 1:
