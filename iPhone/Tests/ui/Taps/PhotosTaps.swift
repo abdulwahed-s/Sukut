@@ -8,9 +8,8 @@ final class PhotosTaps: Taps {
     private func openGallery(answer: String) {
         app.resetAuthorizationStatus(for: .photos)
         start()
-        let gallery = app.buttons[T("Gallery", "المعرض")].firstMatch
+        let gallery = app.buttons["app-gallery"]
         wait(gallery)
-        showOnHome(gallery)
         gallery.tap()
         let button = springboard.alerts.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", answer)).firstMatch
         wait(button, 15)
