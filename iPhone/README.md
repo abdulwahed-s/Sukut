@@ -20,7 +20,6 @@ These files are not in this repository. The maintainer supplies them:
 | --- | --- |
 | `Windows/assets/engine/separator.tflite`, `window_576_q15.bin`, `window_960_q15.bin` | Sukut's separation model and its two window tables |
 | `Windows/src/model/AssetSeal.h` | The loader for these files |
-| `iPhone/App/Intro/Example.m4a` | The short recording that the tour filters, about 17 seconds |
 | `Windows/deps/dependency-sources` | The sources that TensorFlow Lite 2.16.1 fetches for itself, as the Windows build uses them. Only needed to build the libraries |
 
 1. Build TensorFlow Lite and KissFFT once. This writes `iPhone/Libraries/SukutLibraries.xcframework` and takes about 15 minutes. The first run downloads CMake and the pinned sources and checks their SHA-256.
@@ -66,7 +65,7 @@ Sound that is not ready is silent. Sound that cannot be filtered, such as copy-p
 | `App/Home`, `App/Browser` | Home, adding and arranging apps, their pages, the glass bar and the Sukut control |
 | `App/Gallery`, `App/Player` | Videos in Photos, the player and its filtered copy |
 | `App/Files` | "Filter a file": the list, the settings of one file, its preview and the queue of copies |
-| `App/Settings`, `App/Intro` | Settings, help, app icons and the tour with its demo |
+| `App/Settings`, `App/Intro` | Settings, help, app icons and the tour |
 | `Engine` | `SukutFilter`, a small C interface to the engine in `Windows/src`, and `SukutVideo`, the video player. The `Shared*.cpp` files compile the engine sources for the iPhone |
 | `Tests`, `scripts` | Test pages and checks, and the scripts that build and test |
 
@@ -77,7 +76,7 @@ Sound that is not ready is silent. Sound that cannot be filtered, such as copy-p
 - Apps behind Home are paused, and only the last two keep their page in memory (`AppStore`). `AppShelf` remembers the page, history and scroll position of each app. These files stay on the phone, outside its backup, and "Sign out of all apps" deletes them.
 - Windows that a page opens itself, for example to sign in, lie above it, and Back closes them.
 - Nothing needs a hidden gesture. Whatever holding, dragging or swiping does also has a button or a VoiceOver action.
-- In the tour, "Continue" stays in one place, is always enabled and never waits. Playing with a page is optional.
+- In the tour, every page plays by itself. "Continue" stays in one place and waits only until the first picture has ended.
 - `FileList` makes one copy at a time. Finished copies wait in `Application Support/Copies`, outside iCloud's backup, until they are shared or removed.
 - A debug build can open one screen directly, for example with the arguments `-show panel -url https://example.org` (`App/Core/Showcase.swift`). `-fresh YES` forgets every choice, like a new installation.
 - `scripts/draw-icons.swift` draws the app icons from Android's vector marks.

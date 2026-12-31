@@ -67,15 +67,9 @@ struct ModePicker: View {
     var offers: [PageFilter.Mode?]
     @Namespace private var place
 
-    /// For one file or for the tour, without Off.
+    /// For one file, without Off.
     init(mode: Binding<PageFilter.Mode>, background: Binding<Int>) {
         _mode = Binding { mode.wrappedValue } set: { if let new = $0 { mode.wrappedValue = new } }
-        _background = background
-        offers = PageFilter.Mode.allCases
-    }
-    /// Without a chosen mode while the original sound plays.
-    init(heard: Binding<PageFilter.Mode?>, background: Binding<Int>) {
-        _mode = heard
         _background = background
         offers = PageFilter.Mode.allCases
     }

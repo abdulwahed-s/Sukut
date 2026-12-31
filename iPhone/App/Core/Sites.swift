@@ -72,8 +72,8 @@ struct Site: Codable, Identifiable, Hashable {
     var isUntouched: Bool { all.map(\.known) == Self.first.map(\.known) }
     /// What was picked in the tour. The first time it becomes Home, later it is only added.
     func pick(_ names: Set<String>, first: Bool) {
-        let picked = Self.known.filter { names.contains($0.known ?? "") && !$0.isGallery }
-        if first { all = picked + [Self.gallery] } else { all += picked.filter { !has($0) } }
+        let picked = Self.known.filter { names.contains($0.known ?? "") }
+        if first { all = picked } else { all += picked.filter { !has($0) } }
     }
 
     /// Whether this address is on Home already. Other pages of the same website are welcome.

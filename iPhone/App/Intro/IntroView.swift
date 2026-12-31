@@ -1,164 +1,156 @@
 import SwiftUI
 
-/// What the person did in the tour. Nothing here changes Sukut itself before the tour ends.
-@MainActor @Observable final class Tour {
-    static let count = 6, standard: Set<String> = ["youtube", "instagram", "tiktok"]
-    /// On the first visit the picked apps become Home. Later they are only added to it.
-    let first: Bool
-    var step: Int { didSet { world.step = step } }
-    var on = false { didSet { world.on = on } }
-    var musicGone = false { didSet { world.musicGone = musicGone } }
-    var filmClean = false { didSet { world.filmClean = filmClean } }
-    var popped: Set<Int> = []
-    var picked: Set<String>
-    /// Tried here only. The real mode stays.
-    var mode = PageFilter.Mode.music { didSet { follow() } }
-    var background = -10 { didSet { follow() } }
-    var formed = false
-    var leaving = false
-    var demo = Demo()
-    @ObservationIgnored let world = TourWorld()
-
-    init(step: Int, first: Bool) {
-        self.first = first
-        self.step = step
-        picked = first ? Self.standard : []
-        world.step = step
-        on = step > 0
-        world.on = on
-        world.lit = { [weak self] in MainActor.assumeIsolated { self?.light() } }
-        world.formed = { [weak self] in MainActor.assumeIsolated { self?.formed = true } }
-    }
-    func has(_ app: Site) -> Bool { !first && Sites.shared.has(app) }
-    private func follow() { demo.choose(mode, background: background); show() }
-    /// The picture follows what is heard. While nothing plays it follows the choice.
-    func show() { world.mode = demo.playing ? demo.mode : mode; world.background = background }
-
-    // MARK: What the hands can do. None of it is needed to go on.
-
-    @ObservationIgnored var space = TourSpace(size: CGSize(width: 393, height: 852), top: 59, bottom: 34)
-    func light() {
-        guard !on else { return }
-        on = true
-        world.ring(space.letter, TourWorld.blue, 1.4)
-        world.burst(space.letter, TourWorld.blue, 46, 300)
-    }
-    func dropMusic() {
-        guard !musicGone else { return }
-        let from = space.source(.music)
-        world.burst(CGPoint(x: from.x + world.musicPull.width, y: from.y + world.musicPull.height), TourWorld.pink, 34, 280)
-        musicGone = true
-        world.ring(space.orb, TourWorld.blue, 0.8)
-    }
-    static let adTones = [SIMD3<Double>(255, 199, 107), TourWorld.pink, TourWorld.blue, TourWorld.purple, TourWorld.green]
-    func pop(_ i: Int) {
-        guard popped.insert(i).inserted else { return }
-        let tone = Self.adTones[i % 5]
-        world.burst(space.ad(i), tone, 20, 240)
-        world.ring(space.ad(i), tone, 0.28)
-        if popped.count == TourSpace.ads.count { world.ring(space.orb, TourWorld.blue, 0.8) }
-    }
-    func arrived() { world.ring(space.orb, TourWorld.blue, 0.5); world.burst(space.orb, TourWorld.blue, 16, 170) }
-
-    /// "Continue" plays what was not played yet, while the next page already appears. Nobody waits for it.
-    func finishPage() {
-        switch step {
-        case 0: light()
-        case 1: dropMusic()
-        case 4: for i in TourSpace.ads.indices { pop(i) }
-        case 5: if !filmClean { filmClean = true; world.burst(space.orb, TourWorld.pink, 30, 260) }
-        default: break
-        }
-    }
-    /// A page begins fresh when the person comes back to it.
-    func begin(_ next: Int) {
-        demo.close()
-        demo = Demo()
-        world.musicPull = .zero
-        switch next {
-        case 0: on = false
-        case 1: musicGone = false
-        case 2: mode = .music; background = -10
-        case 4: popped = []
-        case 5: filmClean = false
-        default: break
-        }
-        if next > 0 { on = true }
-        step = next
-        show()
-    }
-    /// The standard apps go to Home also when the tour was skipped.
-    func keep() { Sites.shared.pick(picked, first: first) }
+/// Where everything in the tour is. A page is drawn in a fixed height and only made smaller on a small iPhone.
+struct TourSpace {
+    static let high: CGFloat = 436
+    let size: CGSize, top: CGFloat, bottom: CGFloat
+    /// "Continue" keeps this place on every page.
+    var button: CGFloat { size.height - max(bottom + 4, 20) - 56 }
+    /// The words end above the button, and have room for two lines of title and three of text.
+    var words: CGFloat { button - 26 }
+    var stage: CGRect { let y = top + 54; return CGRect(x: 24, y: y, width: size.width - 48, height: max(150, words - (size.height < 720 ? 148 : 172) - y)) }
+    var scale: CGFloat { min(1, stage.height / Self.high) }
+    /// The width a page can use before it is made smaller.
+    var wide: CGFloat { min(stage.width / scale, 420) }
 }
 
-/// The tour: six short pages, always dark. "Continue" is in the same place on each of them and always works.
-/// Holding, throwing, popping and pulling are there to play with.
+/// What the tour shows now. Nothing here changes Sukut itself before the tour ends.
+@MainActor @Observable final class Tour {
+    enum Page: Int, CaseIterable { case welcome, music, button, ads, apps }
+    static let standard: Set<String> = ["youtube", "instagram", "tiktok", "gallery"]
+    /// On the first visit the picked apps become Home. Later they are only added to it.
+    let first: Bool
+    var page: Page
+    var picked: Set<String>
+    /// The first page's picture has ended. Until then "Continue" waits.
+    var opened: Bool
+    let began = Date.now
+
+    /// The music in the sample video is gone.
+    var clean = false
+    /// Shown here only. The real mode stays. Nothing means Off.
+    var mode: PageFilter.Mode? = .music
+    var panel = false
+    /// The person chose a mode, so the finger leaves.
+    var tried = false
+    var finger: Int?
+    var pressed = false
+    var gone: Set<Int> = []
+    var shaking: Int?
+    var landed = 0
+
+    init(step: Int, first: Bool, still: Bool) {
+        self.first = first
+        page = Page(rawValue: step) ?? .welcome
+        opened = still || step > 0
+        picked = first ? Self.standard : []
+    }
+    func has(_ app: Site) -> Bool { !first && Sites.shared.has(app) }
+    /// The standard apps go to Home also when the tour was skipped.
+    func keep() { Sites.shared.pick(picked, first: first) }
+    /// A page begins from the start each time it comes.
+    func begin(_ next: Page) {
+        clean = false; mode = .music; panel = false; tried = false; finger = nil; pressed = false; gone = []; shaking = nil; landed = 0
+        page = next
+    }
+}
+
+/// The tour: five short pages, always dark. Every page plays by itself, and "Continue" is in the same place on each.
 struct IntroView: View {
     let done: () -> Void
     @State private var tour: Tour
+    @State private var leaving = false
     @AccessibilityFocusState private var reading: Bool
     @Environment(\.accessibilityReduceMotion) private var still
-    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.dynamicTypeSize) private var type
     @Environment(\.verticalSizeClass) private var height
 
     init(step: Int = 0, first: Bool, done: @escaping () -> Void) {
         self.done = done
-        _tour = State(initialValue: Tour(step: step, first: first))
+        _tour = State(initialValue: Tour(step: step, first: first, still: UIAccessibility.isReduceMotionEnabled))
+    }
+    private var simple: Bool { type >= .xxxLarge || height == .compact }
+    private var glow: [Int] {
+        switch tour.page {
+        case .welcome, .apps: GlowView.colors(.music)
+        case .music: [0x2F7DFF, 0xC04A82, 0x4B48C9]
+        case .button: GlowView.colors(tour.mode)
+        case .ads: [0xCF7A3A, 0xB9446E, 0x4543B4]
+        }
     }
 
     var body: some View {
         GeometryReader { frame in
             let space = TourSpace(size: CGSize(width: frame.size.width, height: frame.size.height + frame.safeAreaInsets.top + frame.safeAreaInsets.bottom), top: frame.safeAreaInsets.top, bottom: frame.safeAreaInsets.bottom)
             // The largest texts and a phone held sideways get a page that scrolls, with the same words and choices.
-            if type >= .xxxLarge || height == .compact { plain } else { stage(space).ignoresSafeArea() }
+            if simple { plain } else { stage(space).ignoresSafeArea() }
         }
-        .background(Color.black.ignoresSafeArea()).foregroundStyle(.white).tint(.sukut).environment(\.colorScheme, .dark)
-        .onChange(of: tour.demo.mode) { tour.show() }.onChange(of: tour.demo.playing) { tour.show() }
-        .onChange(of: tour.step, initial: true) { if tour.step == 2 { tour.demo.prepare() }; reading = true }
-        .onDisappear { tour.demo.close() }
-        .accessibilityAction(.escape) { if tour.step > 0 { back() } }
+        .background { TourGlow(colors: glow).ignoresSafeArea() }
+        .foregroundStyle(.white).tint(.sukut).environment(\.colorScheme, .dark)
+        .task {
+            guard !tour.opened else { return }
+            // Nobody has to watch who cannot see it, or gets the simple page.
+            if !simple, !UIAccessibility.isVoiceOverRunning { try? await Task.sleep(for: .seconds(TourLetter.seconds)) }
+            withAnimation(.easeOut(duration: 0.4)) { tour.opened = true }
+        }
+        .task(id: tour.page) { reading = true; if !simple { await play(tour.page) } }
+        .accessibilityAction(.escape) { back() }
     }
 
     private func stage(_ space: TourSpace) -> some View {
         ZStack(alignment: .topLeading) {
-            TimelineView(.animation(paused: still)) { time in
-                Canvas { g, _ in tour.world.still = still; tour.world.draw(&g, space, time.date) }
+            ZStack {
+                if tour.page == .welcome, !tour.opened { TourLetter(start: tour.began).frame(width: space.size.width, height: 320).position(x: space.wide / 2, y: 206) }
+                TourPage(tour: tour, wide: space.wide, still: still).id(tour.page).transition(.opacity)
+                letter.position(place(space.wide))
+                if tour.page == .button, let finger = tour.finger { TourFinger(pressed: tour.pressed).position(TourButton.finger(finger, space.wide)).transition(.opacity) }
             }
-            // With Reduce Motion nothing runs, so every change draws the picture again.
-            .id(still ? "\(tour.step) \(tour.on) \(tour.mode) \(tour.background) \(tour.musicGone) \(tour.filmClean) \(String(describing: tour.demo.mode))" : "")
-            .accessibilityHidden(true).allowsHitTesting(false)
-            Group {
-                if tour.step > 0 { Circle().stroke(.white.opacity(0.22), lineWidth: 2.5).frame(width: 74, height: 74).position(space.orb).transition(.opacity).accessibilityHidden(true) }
-                words.padding(.horizontal, 24).frame(width: space.size.width).offset(y: tour.step == 0 ? space.letter.y + 96 : space.title)
-                scene(space).id(tour.step).transition(.opacity)
-                header.padding(.top, space.top + 4).padding(.horizontal, 10)
-                forward.padding(.horizontal, 24).frame(width: space.size.width).offset(y: space.button)
-            }.opacity(tour.leaving ? 0 : 1)
+            .frame(width: space.wide, height: TourSpace.high).scaleEffect(space.scale).position(x: space.stage.midX, y: space.stage.midY)
+            words.frame(width: min(space.size.width - 56, 460), alignment: .leading).frame(width: space.size.width, height: space.words, alignment: .bottom)
+            header.padding(.top, space.top + 2).padding(.horizontal, 10)
+            forward.padding(.horizontal, 24).frame(width: space.size.width).offset(y: space.button)
         }
         .frame(width: space.size.width, height: space.size.height, alignment: .topLeading)
-        .onChange(of: space.size, initial: true) { tour.space = space }
-        .animation(still ? .easeInOut(duration: 0.15) : .smooth(duration: 0.35), value: tour.step)
-        .sensoryFeedback(.impact(weight: .medium), trigger: tour.on) { $1 }
-        .sensoryFeedback(.impact(weight: .light), trigger: tour.popped.count) { $1 > $0 }
     }
 
-    /// The same tour as a list, without the moving picture.
+    // MARK: The letter that goes along
+
+    /// One letter for the whole tour: large at first, below the video, then in the bar of an app, as in Sukut itself.
+    private var letter: some View {
+        let round = tour.page != .welcome && tour.page != .button, off = tour.page == .button && tour.mode == nil
+        return ZStack {
+            Circle().fill(Color.sukut).frame(width: 72, height: 72).scaleEffect(round ? 1 : 0.4).opacity(round ? 1 : 0).shadow(color: .black.opacity(0.28), radius: 10, y: 5)
+            Group {
+                if tour.page == .button { SukutMark(state: off ? .off : .filtering, mode: tour.mode ?? .music, width: 36) } else {
+                    Seen().frame(width: tour.page == .welcome ? TourLetter.width : 42).foregroundStyle(tour.page == .welcome ? Color.white : .ink)
+                }
+            }
+            .opacity(tour.page == .welcome && !tour.opened ? 0 : 1)
+        }
+        .animation(nil, value: tour.opened)
+        .accessibilityHidden(true).allowsHitTesting(false)
+    }
+    private func place(_ wide: CGFloat) -> CGPoint {
+        let y: CGFloat = switch tour.page { case .welcome: 206; case .music: 252; case .button: TourButton.bar; case .ads: 392; case .apps: 48 }
+        return CGPoint(x: wide / 2, y: y)
+    }
+
+    // MARK: The same tour as a list, without the moving picture
+
     private var plain: some View {
         VStack(spacing: 0) {
             header.padding(.horizontal, 10)
             ScrollView {
-                VStack(spacing: 24) {
-                    if !type.isAccessibilitySize, tour.step != 3 { Seen().frame(width: 72).foregroundStyle(tour.step == 2 ? tour.mode.color : .sukut).accessibilityHidden(true) }
+                VStack(alignment: .leading, spacing: 24) {
+                    if !type.isAccessibilitySize, tour.page != .apps { Seen().frame(width: 72).foregroundStyle(Color.sukut).accessibilityHidden(true) }
                     words
-                    if tour.step == 2 { modes }
-                    if tour.step == 3 {
+                    if tour.page == .apps {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: type.isAccessibilitySize ? 130 : 84), spacing: 10, alignment: .top)], spacing: 20) {
-                            ForEach(Self.apps) { app in AppPick(app: app, tour: tour, named: true) }
+                            ForEach(TourApps.offers) { AppPick(app: $0, tour: tour) }
                         }
                     }
-                }.padding(24).frame(maxWidth: 620).frame(maxWidth: .infinity)
-            }.scrollBounceBehavior(.basedOnSize).id(tour.step).transition(.asymmetric(insertion: .opacity, removal: .identity)).accessibilityIdentifier("intro-page")
+                }.padding(24).frame(maxWidth: 620, alignment: .leading).frame(maxWidth: .infinity)
+            }.scrollBounceBehavior(.basedOnSize).id(tour.page).transition(.asymmetric(insertion: .opacity, removal: .identity)).accessibilityIdentifier("intro-page")
             forward.padding(.horizontal, 24).padding(.vertical, 8)
         }
     }
@@ -166,252 +158,399 @@ struct IntroView: View {
     // MARK: The parts of every page
 
     private var header: some View {
-        HStack(spacing: 6) {
-            Button(action: back) { Image(systemName: "chevron.backward").font(.system(size: 18, weight: .semibold)).frame(width: 48, height: 48).contentShape(.rect) }
-                .buttonStyle(.plain).opacity(tour.step > 0 ? 1 : 0).disabled(tour.step == 0).accessibilityHidden(tour.step == 0).accessibilityLabel(L("Back", "رجوع")).accessibilityIdentifier("intro-back")
-            HStack(spacing: 5) {
-                ForEach(0..<Tour.count, id: \.self) { i in Capsule().fill(.white.opacity(i <= tour.step ? 1 : 0.25)).frame(height: 3) }
-            }.accessibilityElement().accessibilityLabel(L("Page \(tour.step + 1) of \(Tour.count)", "الصفحة \(tour.step + 1) من \(Tour.count)"))
-            Button(action: skip) { Text(L("Skip", "تخطّي")).font(.subheadline.weight(.semibold)).lineLimit(1).padding(.horizontal, 12).frame(minWidth: 48, minHeight: 48).contentShape(.rect) }
-                .buttonStyle(.plain).dynamicTypeSize(...DynamicTypeSize.accessibility1).accessibilityIdentifier("intro-skip")
+        ZStack {
+            HStack(spacing: 6) {
+                ForEach(Tour.Page.allCases, id: \.self) { page in Capsule().fill(.white.opacity(page == tour.page ? 1 : 0.32)).frame(width: page == tour.page ? 20 : 6, height: 6) }
+            }.accessibilityElement().accessibilityLabel(L("Page \(tour.page.rawValue + 1) of \(Tour.Page.allCases.count)", "الصفحة \(tour.page.rawValue + 1) من \(Tour.Page.allCases.count)"))
+            HStack {
+                let first = tour.page == .welcome
+                Button(action: back) { Image(systemName: "chevron.backward").font(.system(size: 18, weight: .semibold)).frame(width: 48, height: 48).contentShape(.rect) }
+                    .buttonStyle(.plain).opacity(first ? 0 : 1).disabled(first).accessibilityHidden(first).accessibilityLabel(L("Back", "رجوع")).accessibilityIdentifier("intro-back")
+                Spacer()
+                Button(action: finish) { Text(L("Skip", "تخطّي")).font(.body.weight(.medium)).lineLimit(1).padding(.horizontal, 12).frame(minWidth: 48, minHeight: 48).contentShape(.rect) }
+                    .buttonStyle(.plain).foregroundStyle(.white.opacity(0.8)).dynamicTypeSize(...DynamicTypeSize.accessibility1).accessibilityIdentifier("intro-skip")
+            }
         }
     }
     private var forward: some View {
-        Button(action: next) { Text(tour.step == Tour.count - 1 ? L("Start", "ابدأ") : L("Continue", "متابعة")) }
-            .buttonStyle(MainButtonStyle()).frame(maxWidth: 520).accessibilityIdentifier("intro-next")
+        Button(action: next) {
+            Text(tour.page == .apps ? L("Start", "ابدأ") : L("Continue", "متابعة")).font(.headline).foregroundStyle(tour.opened ? Color.black : .white.opacity(0.5))
+                .padding(.vertical, 14).padding(.horizontal, 20).frame(maxWidth: .infinity, minHeight: 56).background(.white.opacity(tour.opened ? 1 : 0.13), in: .capsule).contentShape(.capsule)
+        }
+        .buttonStyle(PressStyle()).disabled(!tour.opened).frame(maxWidth: 520).accessibilityIdentifier("intro-next")
+        .sensoryFeedback(.impact(weight: .light), trigger: tour.opened) { $1 }
     }
     private var words: some View {
-        let (title, text, cue) = said
-        return VStack(spacing: 9) {
-            Text(title).font(.title.bold()).minimumScaleFactor(0.8).accessibilityAddTraits(.isHeader).accessibilityFocused($reading).accessibilityIdentifier("intro-title")
-            Text(text).font(.body).foregroundStyle(Color.detail).fixedSize(horizontal: false, vertical: true)
-            if let cue, !voiceOver, type < .xxxLarge, height != .compact {
-                Label(cue.1, systemImage: cue.0).font(.footnote.weight(.semibold)).foregroundStyle(Color.sukut).padding(.top, 2).transition(.opacity).accessibilityHidden(true)
+        let (title, text) = said
+        return VStack(alignment: .leading, spacing: 10) {
+            Text(title).font(.largeTitle.weight(.bold)).minimumScaleFactor(0.8).fixedSize(horizontal: false, vertical: true).accessibilityAddTraits(.isHeader).accessibilityFocused($reading).accessibilityIdentifier("intro-title")
+            // Two lines stay reserved, so that the title rests while the text below it changes.
+            ZStack(alignment: .topLeading) {
+                if !simple { Text("\n").font(.body).accessibilityHidden(true) }
+                Text(text).font(.body).foregroundStyle(.white.opacity(0.74)).fixedSize(horizontal: false, vertical: true).id(text)
+                    .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.3).delay(0.1)), removal: .opacity.animation(.easeOut(duration: 0.1))))
             }
         }
-        .multilineTextAlignment(.center).frame(maxWidth: 440).frame(maxWidth: .infinity)
-        .id(title).transition(still ? .asymmetric(insertion: .opacity, removal: .identity) : .asymmetric(insertion: .opacity.combined(with: .offset(y: 10)), removal: .identity))  // two texts on top of each other can't be read
-        .animation(.easeInOut(duration: 0.3), value: title)
+        .multilineTextAlignment(.leading)
+        .id(tour.page)
+        .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: still ? 0 : 14)).animation(.smooth(duration: 0.5).delay(0.12)), removal: .opacity.animation(.easeOut(duration: 0.12))))  // two texts on top of each other can't be read
     }
-
-    /// Title, text and what the hands can play with here.
-    private var said: (String, String, (String, String)?) {
-        switch tour.step {
-        case 0: tour.on ? (L("Sukut is on", "سُكوت يعمل"), L("Silence the music. Keep the voices.", "يُسكت الموسيقى ويُبقي الكلام."), nil)
-            : (L("Sukut", "سُكوت"), L("Silence the music. Keep the voices.", "يُسكت الموسيقى ويُبقي الكلام."), tour.formed ? ("hand.tap", L("Hold the letter to switch it on", "اضغط مطوّلًا على الحرف لتشغيله")) : nil)
-        case 1: (L("Music goes, voices stay", "تذهب الموسيقى ويبقى الكلام"), L("Some instruments may still be heard.", "قد يظلّ صوت بعض الآلات مسموعًا."), tour.musicGone ? nil : ("hand.draw", L("Throw the music away", "ارمِ الموسيقى بعيدًا")))
-        case 2: listened
-        case 3: (L("Choose your apps", "اختر تطبيقاتك"), L("iPhone lets Sukut filter only what you open inside it.", "لا يسمح الـ iPhone لسُكوت بترشيح إلا ما تفتحه داخله."), ("hand.tap", L("Tap to add or remove", "اضغط للإضافة أو الإزالة")))
-        case 4: (L("Fewer ads", "إعلانات أقل"), L("Sukut blocks many of them. Some may still appear.", "يحجب سُكوت كثيرًا منها. قد يظهر بعضها."), tour.popped.count == TourSpace.ads.count ? nil : ("hand.tap", L("Pop them", "فرقعها")))
-        default: (tour.filmClean ? L("A copy without music", "نسخة بلا موسيقى") : L("Your own videos too", "ومقاطعك أيضًا"), L("Your original stays as it was. No sound leaves this iPhone.", "يبقى ملفك الأصلي كما هو، ولا يغادر الصوت هذا الـ iPhone."), tour.filmClean ? nil : ("hand.draw", L("Pull it down into the letter", "اسحبه إلى الحرف")))
+    private var said: (String, String) {
+        switch tour.page {
+        case .welcome: (L("Enjoy the internet. Without the music.", "استمتع بالإنترنت، بلا موسيقى."), L("Sukut silences the music and keeps the voices.", "سُكوت يُسكت الموسيقى ويُبقي الكلام."))
+        case .music: (L("Music goes. Voices stay.", "تذهب الموسيقى ويبقى الكلام."), L("While you watch, on this iPhone. Some instruments may still be heard.", "أثناء المشاهدة وعلى هذا الـ iPhone. قد يظلّ صوت بعض الآلات مسموعًا."))
+        case .button: (L("One button, always there.", "زر واحد، معك دائمًا."), simple ? L("Tap the letter س to change the mode or to turn Sukut off.", "اضغط على الحرف س لتغيير الوضع أو لإيقاف سُكوت.") : modeText)
+        case .ads: (L("Far fewer ads.", "إعلانات أقل بكثير."), L("Sukut clears them for you. Some may still appear.", "يزيلها سُكوت عنك. قد يظهر بعضها."))
+        case .apps: (L("Choose your apps.", "اختر تطبيقاتك."), L("iPhone lets Sukut filter only what you open inside it.", "لا يسمح الـ iPhone لسُكوت بترشيح إلا ما تفتحه داخله."))
         }
     }
-    private var listened: (String, String, (String, String)?) {
-        if tour.demo.failed { return (tour.mode.title, L("The recording can’t play now. You can go on.", "يتعذّر تشغيل التسجيل الآن. يمكنك المتابعة."), nil) }
-        let mode = tour.demo.playing ? tour.demo.mode : tour.mode
-        return switch mode {
-        case nil: (L("Without Sukut", "بدون سُكوت"), L("The music plays over the voice.", "الموسيقى تعلو على الكلام."), nil)
-        case .music: (PageFilter.Mode.music.title, L("Music goes. Voices, rain and laughter stay.", "تذهب الموسيقى، ويبقى الكلام والمطر والضحك."), nil)
-        case .custom: (PageFilter.Mode.custom.title, L("Music goes. You set how loud the rest is.", "تذهب الموسيقى، وتضبط أنت مستوى الباقي."), nil)
-        case .strict: (PageFilter.Mode.strict.title, L("Only voices stay.", "يبقى الكلام فقط."), nil)
+    private var modeText: String {
+        switch tour.mode {
+        case .music: L("Music Filter: voices and background stay.", "مرشّح الموسيقى: يبقى الكلام والخلفية.")
+        case .custom: L("Custom Mix: you set how loud the background is.", "مزج مخصّص: تضبط أنت مستوى الخلفية.")
+        case .strict: L("Strict: only voices stay.", "صارم: يبقى الكلام فقط.")
+        case nil: L("Off: you hear the original sound.", "إيقاف: تسمع الصوت الأصلي.")
         }
     }
 
-    // MARK: The pages
+    // MARK: Going on
 
-    static let apps = Sites.known.filter { !$0.isGallery }
-
-    @ViewBuilder private func scene(_ space: TourSpace) -> some View {
-        ZStack(alignment: .topLeading) {
-            Color.clear
-            switch tour.step {
-            case 0:
-                Color.clear.frame(width: 270, height: 200).contentShape(.rect)
-                    // Without motion the picture rests and can't fill up, so a touch is enough.
-                    .gesture(DragGesture(minimumDistance: 0).onChanged { _ in if tour.on { return }; if still { tour.light() } else if tour.formed { tour.world.held = true } }.onEnded { _ in tour.world.held = false })
-                    .accessibilityElement().accessibilityLabel(L("Turn Sukut on", "تشغيل سُكوت")).accessibilityAddTraits(.isButton).accessibilityAction { tour.light() }.accessibilityHidden(tour.on).accessibilityIdentifier("tour-letter")
-                    .position(space.letter)
-            case 1:
-                source(L("Voices", "الكلام"), "mic", TourWorld.blue, 84).modifier(Bob(0)).position(space.source(.voice))
-                source(L("Rain", "المطر"), "wind", TourWorld.green, 84).modifier(Bob(1)).position(space.source(.rain))
-                if !tour.musicGone {
-                    Throwable(home: space.source(.music), test: { hypot($1.width, $1.height) > 420 || hypot($0.width, $0.height) > 150 }, moved: { tour.world.musicPull = $0 }, act: { tour.dropMusic() }) {
-                        source(L("Music", "الموسيقى"), "music.note", TourWorld.pink, min(118, space.stage.height * 0.36))
-                    }
-                    .modifier(Bob(2)).position(space.source(.music)).transition(still ? .opacity : .asymmetric(insertion: .opacity, removal: .scale(scale: 1.5).combined(with: .opacity)))
-                    .accessibilityElement(children: .ignore).accessibilityLabel(L("Throw the music away", "ارمِ الموسيقى بعيدًا")).accessibilityAddTraits(.isButton).accessibilityAction { tour.dropMusic() }.accessibilityIdentifier("tour-music")
-                }
-            case 2:
-                modes.padding(.horizontal, 18).frame(width: space.size.width)
-                    .frame(height: space.orb.y - 48 - space.stage.minY, alignment: .bottom).offset(y: space.stage.minY)
-            case 3:
-                ForEach(Array(Self.apps.enumerated()), id: \.element.id) { i, app in
-                    let home = space.app(i)
-                    Throwable(home: home, to: space.orb, test: { move, speed in
-                        hypot(home.x + move.width - space.orb.x, home.y + move.height - space.orb.y) < 120 || (speed.height > 420 && speed.height > abs(speed.width) * 0.8)
-                    }, act: { add(app) }) { AppPick(app: app, tour: tour, named: false) }
-                        .modifier(Bob(i)).position(home)
-                }
-            case 4:
-                ForEach(TourSpace.ads.indices, id: \.self) { i in
-                    if !tour.popped.contains(i) {
-                        let tone = Tour.adTones[i % 5], side = 100 * TourSpace.ads[i].2 * (space.short ? 0.84 : 1)
-                        Button { withAnimation(.easeOut(duration: 0.14)) { tour.pop(i) } } label: {
-                            Text(L("Ad", "إعلان")).font(.system(size: 16 * TourSpace.ads[i].2, weight: .semibold)).frame(width: side, height: side)
-                                .background { Circle().fill(RadialGradient(colors: [.white.opacity(0.04), Color(tone).opacity(0.24)], center: .center, startRadius: side * 0.24, endRadius: side * 0.52)) }
-                                .overlay { Circle().strokeBorder(Color(tone).opacity(0.75), lineWidth: 1.6) }.contentShape(.circle)
-                        }
-                        .buttonStyle(.plain).modifier(Bob(i)).position(space.ad(i)).transition(still ? .opacity : .asymmetric(insertion: .opacity, removal: .scale(scale: 1.35).combined(with: .opacity)))
-                        .accessibilityLabel(L("Pop the ad", "فرقع الإعلان")).accessibilityIdentifier("tour-ad-\(i)")
-                    }
-                }
-            default:
-                Throwable(home: space.film, to: space.orb, test: { move, speed in move.height > 120 || (speed.height > 420 && speed.height > abs(speed.width) * 0.8) }, act: clean) {
-                    Film(clean: tour.filmClean).frame(width: space.filmSize.width, height: space.filmSize.height)
-                }
-                .allowsHitTesting(!tour.filmClean).modifier(Bob(1)).position(space.film)
-                .accessibilityElement(children: .ignore).accessibilityLabel(L("Filter this video", "ترشيح هذا المقطع")).accessibilityAddTraits(.isButton).accessibilityAction { clean() }.accessibilityIdentifier("tour-film")
-            }
-        }
-    }
-
-    private func source(_ name: String, _ symbol: String, _ tone: SIMD3<Double>, _ side: CGFloat) -> some View {
-        VStack(spacing: 5) {
-            Image(systemName: symbol).font(.system(size: side * 0.25, weight: .medium)).foregroundStyle(Color(tone))
-            Text(name).font(.system(size: max(12, side * 0.13), weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7).padding(.horizontal, 6)
-        }
-        .frame(width: side, height: side).background { Circle().fill(.black).overlay { Circle().fill(Color(tone).opacity(0.2)) } }
-        .overlay { Circle().strokeBorder(Color(tone).opacity(0.7), lineWidth: 1.5) }.contentShape(.circle)
-    }
-
-    private var modes: some View {
-        VStack(spacing: 12) {
-            Button { tour.demo.press() } label: {
-                let runs = tour.demo.playing || tour.demo.waiting
-                Label(runs ? L("Stop", "إيقاف") : tour.demo.stage == .free ? L("Hear it again", "اسمعه مرة أخرى") : L("Hear the difference", "اسمع الفرق"), systemImage: runs ? "stop.fill" : "speaker.wave.2.fill")
-                    .font(.subheadline.weight(.semibold)).padding(.horizontal, 20).padding(.vertical, 8).frame(minHeight: 46).contentShape(.capsule)
-            }.buttonStyle(.plain).glassEffect(.regular.interactive(), in: .capsule).disabled(tour.demo.failed).opacity(tour.demo.failed ? 0.4 : 1).accessibilityIdentifier("demo-play")
-            ModePicker(heard: Binding { tour.demo.playing ? tour.demo.mode : tour.mode } set: { if let new = $0 { tour.mode = new } }, background: Binding { tour.background } set: { tour.background = $0 })
-        }
-    }
-
-    // MARK: Doing and going on
-
-    private func add(_ app: Site) {
-        guard let name = app.known, !tour.has(app) else { return }
-        withAnimation(.snappy) { _ = tour.picked.insert(name) }
-        tour.arrived()
-    }
-    private func clean() {
-        guard !tour.filmClean else { return }
-        tour.world.burst(tour.space.orb, TourWorld.pink, 40, 260)
-        tour.arrived()
-        withAnimation(.snappy) { tour.filmClean = true }
-    }
+    private var turn: Animation { still ? .easeInOut(duration: 0.2) : .spring(duration: 0.62, bounce: 0.12) }
     private func next() {
-        guard !tour.leaving else { return }
-        tour.finishPage()
-        if tour.step == Tour.count - 1 { return finish(flying: true) }
-        withAnimation(still ? .easeInOut(duration: 0.15) : .smooth(duration: 0.35)) { tour.begin(tour.step + 1) }
+        guard tour.opened, !leaving else { return }
+        guard let page = Tour.Page(rawValue: tour.page.rawValue + 1) else { return finish() }
+        withAnimation(turn) { tour.begin(page) }
     }
     private func back() {
-        guard tour.step > 0, !tour.leaving else { return }
-        withAnimation(still ? .easeInOut(duration: 0.15) : .smooth(duration: 0.35)) { tour.begin(tour.step - 1) }
+        guard !leaving, let page = Tour.Page(rawValue: tour.page.rawValue - 1) else { return }
+        withAnimation(turn) { tour.begin(page) }
     }
-    private func skip() { if !tour.leaving { finish(flying: false) } }
-    private func finish(flying: Bool) {
-        tour.demo.close()
+    private func finish() {
+        guard !leaving else { return }
+        leaving = true
         tour.keep()
-        guard flying, !still, type < .xxxLarge, height != .compact else { tour.leaving = true; return done() }
-        // Through the letter, into Home.
-        tour.world.ring(tour.space.orb, TourWorld.blue, 1.6)
-        tour.world.flying = true
-        withAnimation(.easeOut(duration: 0.2)) { tour.leaving = true }
-        Task { try? await Task.sleep(for: .milliseconds(320)); done() }
+        done()
+    }
+
+    // MARK: What each page does by itself
+
+    /// Ends when the page changes: a cancelled wait throws, and nothing after it happens.
+    private func play(_ page: Tour.Page) async {
+        do {
+            switch page {
+            case .welcome: break
+            case .music: try await playMusic()
+            case .button: try await playButton()
+            case .ads: try await playAds()
+            case .apps: try await playApps()
+            }
+        } catch {}
+    }
+    private func wait(_ seconds: Double) async throws { try await Task.sleep(for: .seconds(seconds)) }
+
+    private func playMusic() async throws {
+        if still { tour.clean = true; return }
+        while true {
+            try await wait(2.2)
+            withAnimation(.smooth(duration: 0.5)) { tour.clean = true }
+            try await wait(6)
+            withAnimation(.smooth(duration: 0.5)) { tour.clean = false }
+        }
+    }
+    private func playButton() async throws {
+        if still { tour.panel = true; return }
+        try await wait(0.7)
+        withAnimation(.easeOut(duration: 0.25)) { tour.finger = -1 }
+        try await wait(0.45)
+        try await press()
+        withAnimation(.spring(duration: 0.45, bounce: 0.18)) { tour.panel = true }
+        try await wait(1.5)
+        let order: [PageFilter.Mode?] = [.custom, .strict, nil, .music]
+        var turn = 0
+        while !tour.tried {
+            withAnimation(.smooth(duration: 0.55)) { tour.finger = (turn + 1) % 4 }
+            try await wait(0.6)
+            guard !tour.tried else { break }
+            try await press()
+            withAnimation(.smooth(duration: 0.4)) { tour.mode = order[turn % 4] }
+            turn += 1
+            try await wait(2.1)
+        }
+        withAnimation(.easeOut(duration: 0.2)) { tour.finger = nil }
+    }
+    private func press() async throws {
+        withAnimation(.easeOut(duration: 0.12)) { tour.pressed = true }
+        try await wait(0.14)
+        withAnimation(.easeOut(duration: 0.25)) { tour.pressed = false }
+    }
+    private func playAds() async throws {
+        if still { try await wait(1.2); withAnimation(.easeInOut(duration: 0.3)) { tour.gone = [0, 1, 2] }; return }
+        try await wait(1.1)
+        for ad in [1, 0, 2] {
+            withAnimation(.easeIn(duration: 0.34)) { tour.shaking = ad }
+            try await wait(0.34)
+            _ = withAnimation(.smooth(duration: 0.6).delay(0.1)) { tour.gone.insert(ad) }
+            tour.shaking = nil
+            try await wait(1.05)
+        }
+    }
+    private func playApps() async throws {
+        if still { tour.landed = TourApps.offers.count; return }
+        try await wait(0.3)
+        for i in 1...TourApps.offers.count {
+            withAnimation(.spring(duration: 0.6, bounce: 0.24)) { tour.landed = i }
+            try await wait(0.055)
+        }
     }
 }
 
-private extension Color {
-    init(_ tone: SIMD3<Double>) { self.init(red: tone.x / 255, green: tone.y / 255, blue: tone.z / 255) }
+/// The light behind Home, stronger and in the colors of the page.
+private struct TourGlow: UIViewRepresentable {
+    let colors: [Int]
+    func makeUIView(context: Context) -> GlowView { let view = GlowView(); view.own = colors; return view }
+    func updateUIView(_ view: GlowView, context: Context) { if view.own != colors { view.own = colors } }
+}
+
+// MARK: - The pages
+
+private struct TourPage: View {
+    let tour: Tour, wide: CGFloat, still: Bool
+    var body: some View {
+        ZStack(alignment: .top) {
+            Color.clear
+            switch tour.page {
+            case .welcome: EmptyView()
+            case .music: TourMusic(tour: tour, still: still).accessibilityHidden(true)
+            case .button: TourButton(tour: tour, wide: wide, still: still)
+            case .ads: TourAds(tour: tour, wide: wide, still: still).accessibilityHidden(true)
+            case .apps: TourApps(tour: tour, wide: wide)
+            }
+        }
+    }
+}
+
+/// A film that moves very slowly, like a calm shot.
+private struct Shot: View {
+    let scene: TourFilm.Scene, still: Bool
+    @State private var far = false
+    var body: some View {
+        Color.clear.overlay { TourFilm(scene: scene).scaleEffect(far ? 1.13 : 1.04).offset(x: far ? 7 : -5) }.clipped()
+            .onAppear { if !still { withAnimation(.easeInOut(duration: 16).repeatForever(autoreverses: true)) { far = true } } }
+    }
+}
+
+private struct TourMusic: View {
+    let tour: Tour, still: Bool
+    @State private var said = 0
+    private let line = L("Every morning the valley wakes slowly.", "كل صباح يستيقظ الوادي على مهل.").split(separator: " ").map(String.init)
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Shot(scene: .valley, still: still).frame(height: 252)
+                .overlay(alignment: .bottom) {
+                    HStack(spacing: 4.5) { ForEach(line.indices, id: \.self) { i in Text(line[i]).opacity(i < said || still ? 1 : 0) } }
+                        .font(.system(size: 16, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7).shadow(color: .black.opacity(0.5), radius: 4, y: 1).padding(.horizontal, 18).padding(.bottom, 54)
+                }
+                .clipShape(.rect(cornerRadius: 26, style: .continuous))
+            TourSound(clean: tour.clean, still: still).frame(height: 104).padding(.top, 52)
+            Text(tour.clean ? L("Music removed", "بلا موسيقى") : L("With music", "مع الموسيقى")).font(.system(size: 14, weight: .semibold)).foregroundStyle(tour.clean ? Color.sukut : TourArt.music)
+                .id(tour.clean).transition(.opacity).frame(height: 22)
+        }
+        .task {
+            // The voice goes on, whatever happens to the music.
+            guard !still else { return }
+            while (try? await Task.sleep(for: .seconds(said == 0 ? 0.4 : said == line.count ? 1.7 : 0.34))) != nil {
+                withAnimation(.easeOut(duration: 0.22)) { said = said == line.count ? 0 : said + 1 }
+            }
+        }
+    }
+}
+
+/// A video inside an app, the three kinds of sound in it, and the modes that the letter opens.
+private struct TourButton: View {
+    static let bar: CGFloat = 398
+    private static let modes: [PageFilter.Mode?] = [.music, .custom, .strict, nil], row: CGFloat = 316
+    let tour: Tour, wide: CGFloat, still: Bool
+    @Namespace private var place
+
+    /// The middle of a mode, or of the letter for -1. In Arabic the first mode is on the right.
+    static func finger(_ i: Int, _ wide: CGFloat) -> CGPoint {
+        guard i >= 0 else { return CGPoint(x: wide / 2 + 6, y: bar + 10) }
+        return CGPoint(x: 14 + (wide - 28) * (CGFloat(i) + 0.5) / 4 + 6, y: row + 14)
+    }
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            VStack(spacing: 0) {
+                Shot(scene: .sea, still: still).frame(height: 136)
+                VStack(spacing: 6) {
+                    track(L("Voices", "الكلام"), .voice, 1, (tour.mode ?? .music).color)
+                    track(L("Background", "الخلفية"), .background, tour.mode == .strict ? 0 : tour.mode == .custom ? 0.45 : 1, TourArt.background)
+                    track(L("Music", "الموسيقى"), .music, tour.mode == nil ? 1 : 0, TourArt.music)
+                }.padding(.horizontal, 18).padding(.top, 14)
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 0) {
+                ForEach(Self.modes, id: \.self) { mode in choice(mode) }
+            }
+            .padding(4).background(.white.opacity(0.09), in: .rect(cornerRadius: 22, style: .continuous)).frame(width: wide - 20, height: 78)
+            .scaleEffect(tour.panel ? 1 : 0.5, anchor: UnitPoint(x: 0.5, y: 1.7)).opacity(tour.panel ? 1 : 0).position(x: wide / 2, y: Self.row)
+            HStack {
+                Image(systemName: "chevron.backward"); Spacer(); Image(systemName: "square.grid.2x2")
+            }
+            .font(.system(size: 18, weight: .medium)).padding(.horizontal, 26).frame(width: 236, height: 54).background(.white.opacity(0.11), in: .capsule).position(x: wide / 2, y: Self.bar).accessibilityHidden(true)
+        }
+        .frame(height: TourSpace.high).background(Color(uiColor: Theme.rgb(0x101216))).clipShape(.rect(cornerRadius: 26, style: .continuous))
+    }
+
+    private func track(_ name: String, _ kind: TourTrack.Kind, _ level: Double, _ color: Color) -> some View {
+        HStack(spacing: 12) {
+            Text(name).font(.system(size: 14, weight: .medium)).lineLimit(1).minimumScaleFactor(0.8).foregroundStyle(.white.opacity(level > 0 ? 0.9 : 0.4)).frame(width: 88, alignment: .leading)
+            TourTrack(kind: kind, level: level, color: color, still: still)
+        }.frame(height: 34).accessibilityHidden(true)
+    }
+    private func choice(_ mode: PageFilter.Mode?) -> some View {
+        let chosen = mode == tour.mode, tint = mode?.color ?? .white
+        return Button { tour.tried = true; withAnimation(.smooth(duration: 0.35)) { tour.finger = nil; tour.mode = mode } } label: {
+            VStack(spacing: 6) {
+                if let mode { ModeIcon(mode: mode, size: 20) } else { Image(systemName: "power").font(.system(size: 17, weight: .medium)).frame(height: 20) }
+                Text(mode?.title ?? L("Off", "إيقاف")).font(.system(size: 12, weight: .semibold)).multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.75)
+            }
+            .foregroundStyle(chosen ? tint : .white.opacity(0.85)).frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { if chosen { RoundedRectangle(cornerRadius: 18, style: .continuous).fill(tint.opacity(0.2)).matchedGeometryEffect(id: "chosen", in: place) } }.contentShape(.rect)
+        }
+        .buttonStyle(.plain).disabled(!tour.panel).accessibilityAddTraits(chosen ? .isSelected : []).accessibilityIdentifier("tour-mode-\(mode.map { "\($0)" } ?? "off")")
+        .sensoryFeedback(.selection, trigger: chosen) { _, _ in tour.tried }
+    }
+}
+
+private struct TourFinger: View {
+    let pressed: Bool
+    var body: some View {
+        Circle().fill(.white.opacity(pressed ? 0.5 : 0.3)).overlay { Circle().strokeBorder(.white.opacity(0.75), lineWidth: 1) }.frame(width: 38, height: 38).scaleEffect(pressed ? 0.8 : 1)
+            .shadow(color: .black.opacity(0.3), radius: 6, y: 3).allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+/// A page full of videos and ads. The ads break, and the videos move together.
+private struct TourAds: View {
+    private enum Item: Hashable { case ad(Int), film(Int) }
+    private static let order: [Item] = [.ad(0), .film(0), .ad(1), .film(1), .ad(2), .film(2), .film(3)], ad: CGFloat = 88, film: CGFloat = 132, gap: CGFloat = 12
+    let tour: Tour, wide: CGFloat, still: Bool
+    @State private var pictures: [Int: UIImage] = [:]
+    @State private var broken: [Int: (Date, CGRect)] = [:]
+    @Environment(\.displayScale) private var scale
+
+    var body: some View {
+            VStack(spacing: Self.gap) {
+                ForEach(Self.order, id: \.self) { item in
+                    switch item {
+                    case .ad(let i): if !tour.gone.contains(i) { TourAd(i: i).frame(width: wide, height: Self.ad).modifier(Shake(amount: tour.shaking == i ? 1 : 0)).transition(.identity) }
+                    case .film(let i): video(i)
+                    }
+                }
+            }
+            .frame(width: wide, height: TourSpace.high, alignment: .top).clipped()
+            .mask { LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.72), .init(color: .clear, location: 0.98)], startPoint: .top, endPoint: .bottom) }
+        // They fall over the edge of the page, and must not make it larger.
+        .overlay(alignment: .top) {
+            ForEach(broken.keys.sorted(), id: \.self) { i in
+                if let (start, rect) = broken[i], let picture = pictures[i] { TourShards(picture: picture, start: start, rect: rect.offsetBy(dx: 60, dy: 60)).id(start).frame(width: wide + 120, height: TourSpace.high + 260).offset(y: -60) }
+            }
+        }
+        .onAppear {
+            guard !still else { return }
+            for i in 0..<3 { let render = ImageRenderer(content: TourAd(i: i).frame(width: wide, height: Self.ad)); render.scale = scale; pictures[i] = render.uiImage }
+        }
+        .onChange(of: tour.gone) { old, new in
+            guard !still else { return }
+            for i in new.subtracting(old) { broken[i] = (.now, rect(of: i, without: old)) }
+        }
+    }
+    /// Where an ad was while the ads in `gone` had left already.
+    private func rect(of ad: Int, without gone: Set<Int>) -> CGRect {
+        var y: CGFloat = 0
+        for item in Self.order {
+            switch item {
+            case .ad(let i): if i == ad { return CGRect(x: 0, y: y, width: wide, height: Self.ad) }; if !gone.contains(i) { y += Self.ad + Self.gap }
+            case .film: y += Self.film + Self.gap
+            }
+        }
+        return .zero
+    }
+    private func video(_ i: Int) -> some View {
+        let names = [(L("Quiet mornings", "صباح هادئ"), "12:04"), (L("A day at sea", "يوم في البحر"), "8:31"), (L("Desert nights", "ليالي الصحراء"), "21:17"), (L("Into the woods", "إلى الغابة"), "15:40")]
+        return Shot(scene: TourFilm.Scene(rawValue: i) ?? .valley, still: still).frame(width: wide, height: Self.film)
+            .overlay(alignment: .bottom) {
+                HStack { Text(names[i].0).font(.system(size: 15, weight: .semibold)); Spacer(); Text(names[i].1).font(.system(size: 13, weight: .medium)).monospacedDigit() }
+                    .padding(.horizontal, 16).padding(.bottom, 12).padding(.top, 34).background { LinearGradient(colors: [.clear, .black.opacity(0.5)], startPoint: .top, endPoint: .bottom) }
+            }
+            .clipShape(.rect(cornerRadius: 22, style: .continuous))
+    }
+}
+
+/// An ad trembles before it breaks.
+private struct Shake: ViewModifier, Animatable {
+    var amount: Double
+    var animatableData: Double { get { amount } set { amount = newValue } }
+    func body(content: Content) -> some View { content.rotationEffect(.degrees(sin(amount * .pi * 7) * amount * 1.3)).scaleEffect(1 + amount * 0.025) }
+}
+
+private struct TourAd: View {
+    let i: Int
+    var body: some View {
+        let (title, text, back, ink) = [
+            (L("90% off today", "خصم ٩٠٪ اليوم"), L("Buy before it ends", "اشترِ قبل أن ينتهي"), 0xF5C542, 0x2B1D00),
+            (L("You won!!!", "لقد ربحت!!!"), L("Tap here to claim it", "اضغط هنا لاستلامها"), 0xE8503A, 0xFFF4EC),
+            (L("Install now", "ثبّت الآن"), L("Best game of the year", "أفضل لعبة هذا العام"), 0x9BD65B, 0x12290A)][i]
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).font(.system(size: 23, weight: .heavy))
+                Text(text).font(.system(size: 14, weight: .medium)).opacity(0.8)
+            }.lineLimit(1).minimumScaleFactor(0.7)
+            Spacer(minLength: 0)
+            Text(L("Ad", "إعلان")).font(.system(size: 12, weight: .bold)).padding(.horizontal, 7).padding(.vertical, 4).overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(lineWidth: 1.2) }
+        }
+        .foregroundStyle(Color(uiColor: Theme.rgb(ink))).padding(.horizontal, 18).frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(uiColor: Theme.rgb(back)), in: .rect(cornerRadius: 22, style: .continuous))
+        .environment(\.layoutDirection, arabic ? .rightToLeft : .leftToRight)
+    }
+}
+
+/// The apps come out of the letter and take their places.
+private struct TourApps: View {
+    static let offers = Sites.first + Sites.known.filter { app in !Sites.first.contains { $0.known == app.known } }
+    let tour: Tour, wide: CGFloat
+    var body: some View {
+        let column = (wide - 20) / 4
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(column), spacing: 0, alignment: .top), count: 4), spacing: 20) {
+            ForEach(Array(Self.offers.enumerated()), id: \.element.known) { i, app in
+                let there = i < tour.landed
+                AppPick(app: app, tour: tour).scaleEffect(there ? 1 : 0.15).opacity(there ? 1 : 0)
+                    .offset(x: there ? 0 : (1.5 - CGFloat(i % 4)) * column, y: there ? 0 : -110 - CGFloat(i / 4) * 110)
+            }
+        }
+        .padding(.vertical, 22).padding(.horizontal, 10).background(.white.opacity(0.08), in: .rect(cornerRadius: 34, style: .continuous)).padding(.top, 116)
+    }
 }
 
 /// An app that can be picked with a tap. A check mark says that it will be on Home.
 private struct AppPick: View {
     let app: Site, tour: Tour
-    let named: Bool
     var body: some View {
         let name = app.known ?? "", there = tour.has(app), picked = there || tour.picked.contains(name)
         Button { withAnimation(.snappy) { if picked { tour.picked.remove(name) } else { tour.picked.insert(name) } } } label: {
             VStack(spacing: 8) {
-                AppLogo(site: app, side: 72).saturation(picked ? 1 : 0.55).opacity(picked ? 1 : 0.6)
+                AppLogo(site: app, side: 60).saturation(picked ? 1 : 0.2).opacity(picked ? 1 : 0.5)
                     .overlay(alignment: .bottomTrailing) {
-                        Image(systemName: picked ? "checkmark.circle.fill" : "plus.circle.fill").font(.system(size: 25)).symbolRenderingMode(.palette)
-                            .foregroundStyle(picked ? Color.ink : .white, picked ? Color.sukut : Color(white: 0.28)).contentTransition(.symbolEffect(.replace)).offset(x: 8, y: 8)
+                        Image(systemName: picked ? "checkmark.circle.fill" : "plus.circle.fill").font(.system(size: 22)).symbolRenderingMode(.palette)
+                            .foregroundStyle(picked ? Color.ink : .white, picked ? Color.sukut : Color(white: 0.34)).contentTransition(.symbolEffect(.replace)).offset(x: 7, y: 7)
                     }
-                if named { Text(app.name).font(.subheadline.weight(.medium)).multilineTextAlignment(.center) }
-            }.contentShape(.rect)
+                Text(app.name).font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(picked ? 1 : 0.65)).multilineTextAlignment(.center)
+            }.frame(maxWidth: .infinity).contentShape(.rect)
         }
         .buttonStyle(PressStyle()).disabled(there).sensoryFeedback(.selection, trigger: picked)
         .accessibilityElement(children: .ignore).accessibilityLabel(app.name).accessibilityAddTraits(picked ? [.isButton, .isSelected] : .isButton)
         .accessibilityValue(there ? L("On Home already", "موجود في الرئيسية") : "").accessibilityIdentifier("tour-app-" + name)
-    }
-}
-
-/// A made-up video of a laughing child.
-private struct Film: View {
-    let clean: Bool
-    var body: some View {
-        GeometryReader { space in
-            let w = space.size.width, h = space.size.height
-            ZStack {
-                LinearGradient(colors: [Color(uiColor: Theme.rgb(0xFFD9C2)), Color(uiColor: Theme.rgb(0xF5A08A))], startPoint: .top, endPoint: .bottom)
-                UnevenRoundedRectangle(topLeadingRadius: w * 0.37, topTrailingRadius: w * 0.37).fill(Color(uiColor: Theme.rgb(0x4D8FAB))).frame(width: w * 0.76, height: h * 0.32).position(x: w / 2, y: h * 0.84)
-                Circle().fill(Color(uiColor: Theme.rgb(0xA8684A))).frame(width: w * 0.42).position(x: w / 2, y: h * 0.47)
-                Path { path in path.addArc(center: CGPoint(x: w / 2, y: h * 0.45), radius: w * 0.215, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false); path.closeSubpath() }.fill(Color(uiColor: Theme.rgb(0x2B1B16)))
-                ForEach([-1.0, 1.0], id: \.self) { side in Circle().fill(.black.opacity(0.8)).frame(width: w * 0.045).position(x: w / 2 + side * w * 0.085, y: h * 0.485) }
-                Path { path in path.addArc(center: CGPoint(x: w / 2, y: h * 0.52), radius: w * 0.085, startAngle: .degrees(0), endAngle: .degrees(180), clockwise: false); path.closeSubpath() }.fill(.white)
-            }
-        }
-        .clipShape(.rect(cornerRadius: 28, style: .continuous))
-        .overlay(alignment: .topTrailing) { if clean { Image(systemName: "checkmark.circle.fill").font(.system(size: 34)).symbolRenderingMode(.palette).foregroundStyle(Color.ink, Color.sukut).padding(10).transition(.scale) } }
-        .shadow(color: .black.opacity(0.5), radius: 20, y: 10)
-    }
-}
-
-/// A thing the finger can throw. With a target it flies there and comes back changed.
-private struct Throwable<Content: View>: View {
-    @Environment(\.accessibilityReduceMotion) private var still
-    let home: CGPoint
-    var to: CGPoint?
-    let test: (CGSize, CGSize) -> Bool
-    var moved: (CGSize) -> Void = { _ in }
-    let act: () -> Void
-    @ViewBuilder var content: Content
-    @State private var pull = CGSize.zero
-    @State private var small = false
-
-    var body: some View {
-        content.scaleEffect(small ? 0.12 : 1).offset(pull)
-            .highPriorityGesture(DragGesture(minimumDistance: 8, coordinateSpace: .global)
-                .onChanged { pull = $0.translation; moved(pull) }
-                .onEnded { move in
-                    guard test(move.translation, move.velocity) else { return back() }
-                    guard let to, !still else { act(); if to != nil { back() }; return }
-                    withAnimation(.easeIn(duration: 0.26)) { pull = CGSize(width: to.x - home.x, height: to.y - home.y); small = true } completion: { act(); back() }
-                })
-            .simultaneousGesture(TapGesture().onEnded { if to == nil { act() } })
-    }
-    private func back() { withAnimation(still ? nil : .thrown) { pull = .zero; small = false }; moved(.zero) }
-}
-
-/// Things that wait to be touched float a little.
-private struct Bob: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var still
-    let place: Int
-    init(_ place: Int) { self.place = place }
-    func body(content: Content) -> some View {
-        TimelineView(.animation(minimumInterval: 1 / 30, paused: still)) { time in
-            content.offset(y: still ? 0 : sin(time.date.timeIntervalSinceReferenceDate * 1.5 + Double(place) * 1.3) * 5)
-        }
     }
 }

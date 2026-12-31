@@ -18,8 +18,8 @@ final class LargeTextTaps: Taps {
     }
     func testIntroductionStaysBelowTheClock() {
         start(["-show", "intro"] + largest)
-        wait(app.buttons["intro-next"])
-        for page in 1...6 {
+        until("Continue can be used") { self.app.buttons["intro-next"].exists && self.app.buttons["intro-next"].isEnabled }
+        for page in 1...5 {
             picture("large-intro-\(page)")
             for _ in 1...3 { app.swipeUp(velocity: .slow) }
             picture("large-intro-\(page)-end")

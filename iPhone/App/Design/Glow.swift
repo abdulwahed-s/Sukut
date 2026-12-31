@@ -15,6 +15,18 @@ final class GlowView: UIView {
     var faint = false { didSet { if faint != oldValue { UIView.animate(withDuration: 0.6) { self.alpha = self.faint ? 0.3 : 1 }; rest() } } }
     var covered = false { didSet { if covered != oldValue { rest() } } }
 
+    /// The tour chooses the colors itself, and its light is stronger. Otherwise they follow Sukut.
+    var own: [Int]? { didSet { backgroundColor = Theme.rgb(0x0A0F1D); recolor() } }
+    /// Nothing means that Sukut is off.
+    static func colors(_ mode: PageFilter.Mode?) -> [Int] {
+        switch mode {
+        case nil: [0x5B6470, 0x434A56, 0x58606A]
+        case .music: [0x2FA8FF, 0x5B5BF0, 0x1FD1B2]
+        case .custom: [0x1FC98B, 0x1E8FD6, 0xA5D94A]
+        case .strict: [0x8E62FF, 0xD44FC4, 0x4A7DFF]
+        }
+    }
+
     override init(frame: CGRect) {
         super.init(frame: frame)
         isUserInteractionEnabled = false
@@ -62,20 +74,18 @@ final class GlowView: UIView {
 
     private func follow() {
         withObservationTracking { _ = (Sukut.shared.mode, Sukut.shared.isOn) } onChange: { [weak self] in Task { @MainActor in self?.follow() } }
-        let new = switch (Sukut.shared.isOn, Sukut.shared.mode) {
-        case (false, _): [0x5B6470, 0x434A56, 0x58606A]
-        case (_, .music): [0x2FA8FF, 0x5B5BF0, 0x1FD1B2]
-        case (_, .custom): [0x1FC98B, 0x1E8FD6, 0xA5D94A]
-        case (_, .strict): [0x8E62FF, 0xD44FC4, 0x4A7DFF]
-        }
+        recolor()
+    }
+    private func recolor() {
+        let new = own ?? Self.colors(Sukut.shared.isOn ? Sukut.shared.mode : nil)
         guard new != colors else { return }
         let first = colors.isEmpty
         colors = new
         paint(animated: !first)
     }
     private func paint(animated: Bool) {
-        let dark = traitCollection.userInterfaceStyle == .dark, off = Sukut.shared.isOn ? 1 : 0.7
-        let strengths = dark ? [0.62, 0.58, 0.46] : [0.48, 0.36, 0.40]
+        let dark = traitCollection.userInterfaceStyle == .dark, off = own != nil || Sukut.shared.isOn ? 1 : 0.7
+        let strengths = own != nil ? [0.8, 0.72, 0.56] : dark ? [0.62, 0.58, 0.46] : [0.48, 0.36, 0.40]
         for (i, light) in lights.enumerated() {
             let color = Theme.rgb(colors[i]), shades = [1, 0.55, 0.16, 0].map { color.withAlphaComponent(strengths[i] * off * $0).cgColor }
             if animated {
