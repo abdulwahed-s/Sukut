@@ -149,10 +149,8 @@ private struct FilePlayer: View {
                     if preview.problem == nil { ProgressView().controlSize(.large) } else { Image(systemName: "exclamationmark.triangle").font(.title).foregroundStyle(Color.detail) }
                 } else if item.hasPicture {
                     FilePicture(player: preview.player)
-                } else if preview.original {
-                    Seen().frame(width: 90).foregroundStyle(Color.detail)
                 } else {
-                    Pillars(mode: item.choice.mode, background: item.choice.background, state: preview.sound).frame(width: 96, height: 84).foregroundStyle(item.choice.mode.color)
+                    Pillars(mode: item.choice.mode, background: item.choice.background, state: preview.original ? .off : preview.sound).frame(width: 96, height: 84).foregroundStyle(preview.original ? Color.detail : item.choice.mode.color)
                 }
             }
             .frame(maxWidth: .infinity).frame(height: low ? 150 : item.hasPicture ? 230 : 150)

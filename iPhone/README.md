@@ -76,7 +76,7 @@ Sound that is not ready is silent. Sound that cannot be filtered, such as copy-p
 - Apps behind Home are paused, and only the last two keep their page in memory (`AppStore`). `AppShelf` remembers the page, history and scroll position of each app. These files stay on the phone, outside its backup, and "Sign out of all apps" deletes them.
 - Windows that a page opens itself, for example to sign in, lie above it, and Back closes them.
 - Nothing needs a hidden gesture. Whatever holding, dragging or swiping does also has a button or a VoiceOver action.
-- In the tour, every page plays by itself. "Continue" stays in one place and waits only until the first picture has ended.
+- In the tour, every page plays by itself. "Continue" stays in one place. On the first page it comes when the picture has ended.
 - `FileList` makes one copy at a time. Finished copies wait in `Application Support/Copies`, outside iCloud's backup, until they are shared or removed.
 - A debug build can open one screen directly, for example with the arguments `-show panel -url https://example.org` (`App/Core/Showcase.swift`). `-fresh YES` forgets every choice, like a new installation.
 - `scripts/draw-icons.swift` draws the app icons from Android's vector marks.

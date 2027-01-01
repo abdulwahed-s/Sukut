@@ -1,7 +1,7 @@
 import XCTest
 
 /// Photos access refused, and access to one video only, answered in iOS's own question.
-/// These change the permission. To allow Photos again: xcrun simctl privacy <simulator> grant photos <bundle id>
+/// These change the permission, and `testRefused` leaves it refused. To allow Photos again, run `testAllowed`.
 final class PhotosTaps: Taps {
     private let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
 

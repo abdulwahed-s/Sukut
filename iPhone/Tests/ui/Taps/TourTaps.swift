@@ -6,19 +6,22 @@ final class TourTaps: Taps {
     private var title: String { app.staticTexts["intro-title"].firstMatch.exists ? app.staticTexts["intro-title"].firstMatch.label : "" }
     private var apps: [String] { app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'app-'")).allElementsBoundByIndex.map(\.identifier) }
 
-    /// The first page's picture ends before "Continue" can be used.
-    private func opened() { wait(next); until("Continue can be used", 6) { self.next.isEnabled } }
+    /// Looks at once, because the first picture lasts only three seconds.
+    private func begun() { until("the tour") { self.app.buttons["intro-skip"].exists } }
+    /// "Continue" comes when the first page's picture has ended.
+    private func opened() { wait(app.buttons["intro-skip"]); until("Continue can be used", 6) { self.next.exists && self.next.isEnabled && self.next.isHittable } }
 
-    /// "Continue" waits only for the first page. After that nothing but "Continue", always at the same place, leads to a complete Home.
+    /// "Continue" is missing only during the first picture. After that nothing but "Continue", always at the same place, leads to a complete Home.
     func testOnlyContinue() {
         startFresh()
-        wait(next)
+        begun()
+        // With Reduce Motion there is no picture to wait for.
+        XCTAssertEqual(next.exists, UIAccessibility.isReduceMotionEnabled, "Continue during the first picture")
+        XCTAssertTrue(app.buttons["intro-skip"].isHittable)
+        opened()
+        sleep(1)
         let place = next.frame
         XCTAssertGreaterThanOrEqual(place.height, 44)
-        // With Reduce Motion there is no picture to wait for.
-        XCTAssertEqual(next.isEnabled, UIAccessibility.isReduceMotionEnabled, "waiting for the first picture")
-        XCTAssertTrue(app.buttons["intro-skip"].isEnabled)
-        opened()
         var seen: [String] = []
         for page in 1...5 {
             XCTAssertTrue(next.isEnabled, "page \(page)")
@@ -47,8 +50,12 @@ final class TourTaps: Taps {
     /// Taps as fast as they come, without looking. Those during the first picture do nothing.
     func testContinueWithoutWaiting() {
         startFresh()
-        wait(next)
+        opened()
+        sleep(1)
         let spot = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: next.frame.midX, dy: next.frame.midY)), first = title
+        // Once more from the beginning, now that its place is known.
+        startFresh()
+        begun()
         if !UIAccessibility.isReduceMotionEnabled { spot.tap(); XCTAssertEqual(title, first) }
         opened()
         for _ in 1...5 { spot.tap() }
@@ -91,7 +98,7 @@ final class TourTaps: Taps {
 
     func testBackAndSkip() {
         startFresh()
-        wait(next)
+        begun()
         XCTAssertFalse(app.buttons["intro-back"].exists && app.buttons["intro-back"].isEnabled, "Back on the first page")
         opened()
         let first = title

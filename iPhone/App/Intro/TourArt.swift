@@ -10,11 +10,21 @@ enum TourArt {
         let i = x.rounded(.down), f = x - i, k = f * f * (3 - 2 * f)
         return at(i) * (1 - k) + at(i + 1) * k
     }
-    /// How loud speech is at one place of a recording: syllables, with short breaks between the phrases.
-    static func speech(_ x: Double) -> Double { (0.18 + 0.82 * noise(x * 0.62)) * min(1, max(0.08, noise(x * 0.09 + 40) * 3.2 - 0.7)) }
-    /// Music has a beat and never pauses.
-    static func song(_ x: Double) -> Double { let beat = (x / 7).truncatingRemainder(dividingBy: 1); return 0.42 + 0.5 * pow(1 - beat, 2) + 0.12 * noise(x * 1.9) }
-    static func street(_ x: Double) -> Double { 0.24 + 0.34 * noise(x * 0.8 + 90) }
+    /// One calm line of sound, flat at both ends. `high` is how far it swings at a place from 0 to 1.
+    static func line(_ size: CGSize, long: Double, turn: Double, time: Double, high: (Double) -> Double) -> Path {
+        var path = Path()
+        for x in stride(from: 0, through: size.width + 3, by: 3) {
+            let at = x / size.width, ends = sin(.pi * min(1, at))
+            let y = size.height / 2 + high(at) * ends * (0.74 * sin(x / long * 2 * .pi + turn + time) + 0.26 * sin(x / long * 1.1 * .pi + turn * 2 - time * 0.6))
+            if x == 0 { path.move(to: CGPoint(x: x, y: y)) } else { path.addLine(to: CGPoint(x: x, y: y)) }
+        }
+        return path
+    }
+    /// A color that fades at both ends of a line, and wherever `strength` says so.
+    static func ink(_ color: Color, _ size: CGSize, strength: (Double) -> Double = { _ in 1 }) -> GraphicsContext.Shading {
+        let stops = (0...24).map { i in let at = Double(i) / 24; return Gradient.Stop(color: color.opacity(min(1, min(at, 1 - at) * 7) * strength(at)), location: at) }
+        return .linearGradient(Gradient(stops: stops), startPoint: .zero, endPoint: CGPoint(x: size.width, y: 0))
+    }
 
     static func soft(_ x: Double) -> Double { let x = max(0, min(1, x)); return x * x * x * (x * (x * 6 - 15) + 10) }
     static func bar(_ x: Double, _ y: Double, _ height: Double, _ width: Double) -> Path { Path(roundedRect: CGRect(x: x - width / 2, y: y - max(width, height) / 2, width: width, height: max(width, height)), cornerRadius: width / 2) }
@@ -130,7 +140,7 @@ struct TourLetter: View {
     }
 }
 
-/// A recording that runs past, with music over the voice. Taking the music away begins in the middle, below the letter.
+/// The sound of a video as a few smooth lines. Taking the music away begins in the middle, below the letter, and lays its lines flat.
 struct TourSound: View {
     let clean: Bool, still: Bool
     @State private var hand = Hand()
@@ -139,46 +149,42 @@ struct TourSound: View {
     var body: some View {
         TimelineView(.animation(paused: still)) { time in
             Canvas { g, size in
-                let dt = min(0.05, max(0, hand.last.map { time.date.timeIntervalSince($0) } ?? 0))
+                let dt = min(0.05, max(0, hand.last.map { time.date.timeIntervalSince($0) } ?? 0)), t = still ? 0 : time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600)
                 hand.last = time.date
-                hand.gone = still ? (clean ? 1 : 0) : max(0, min(1, hand.gone + (clean ? dt / 1.1 : -dt / 0.6)))
-                let gap = 7.6, run = still ? 0 : time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600) * 9, first = run.rounded(.down), shift = (run - first) * gap, count = Int(size.width / gap) + 1
-                for i in 0...count {
-                    let x = Double(i) * gap - shift + gap / 2, far = abs(x / size.width - 0.5) * 2, at = first + Double(i)
-                    // Both ends fade, so that no bar jumps in or out.
-                    let edge = min(1, max(0, min(x, size.width - x) / 26))
-                    let left = 1 - TourArt.soft(hand.gone * 1.9 - far * 0.9)
-                    if left > 0.01 { g.fill(TourArt.bar(x, size.height / 2, size.height * TourArt.song(at) * left, 3.6), with: .color(TourArt.music.opacity(edge * min(1, left * 2)))) }
-                    g.fill(TourArt.bar(x, size.height / 2, size.height * 0.62 * TourArt.speech(at), 3.6), with: .color(TourArt.voice.opacity(edge)))
+                hand.gone = still ? (clean ? 1 : 0) : max(0, min(1, hand.gone + (clean ? dt / 1.5 : -dt / 0.9)))
+                let gone = hand.gone, high = size.height / 2
+                func left(_ at: Double) -> Double { 1 - TourArt.soft(gone * 1.9 - abs(at - 0.5) * 1.8) }
+                if gone < 1 {
+                    for (long, turn, tall, wide) in [(118.0, 0.4, 0.94, 2.4), (96.0, 2.5, 0.74, 1.6)] {
+                        g.stroke(TourArt.line(size, long: long, turn: turn, time: t * 1.15) { high * tall * left($0) }, with: TourArt.ink(TourArt.music, size) { left($0) }, style: StrokeStyle(lineWidth: wide, lineCap: .round, lineJoin: .round))
+                    }
                 }
+                g.stroke(TourArt.line(size, long: 260, turn: 1.2, time: t * 0.5) { _ in high * 0.3 }, with: TourArt.ink(TourArt.background.opacity(0.75), size), style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+                g.stroke(TourArt.line(size, long: 176, turn: 0, time: t * 0.8) { _ in high * (0.5 + 0.1 * sin(t * 0.9)) }, with: TourArt.ink(TourArt.voice, size), style: StrokeStyle(lineWidth: 2.8, lineCap: .round, lineJoin: .round))
             }
         }.environment(\.layoutDirection, .leftToRight).accessibilityHidden(true)
     }
 }
 
-/// One kind of sound, as loud as the chosen mode leaves it.
+/// One kind of sound as a line that swings as far as the chosen mode leaves it. Silence is a flat line.
 struct TourTrack: View {
     enum Kind { case voice, background, music }
     let kind: Kind, level: Double, color: Color, still: Bool
 
     var body: some View {
         TimelineView(.animation(paused: still)) { time in
-            Bars(kind: kind, level: level, color: color, run: still ? 0 : time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600) * 8)
+            Line(kind: kind, level: level, color: color, time: still ? 0 : time.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 3600))
         }.environment(\.layoutDirection, .leftToRight).accessibilityHidden(true)
     }
-    private struct Bars: View, Animatable {
+    private struct Line: View, Animatable {
         let kind: Kind
         var level: Double
-        let color: Color, run: Double
+        let color: Color, time: Double
         var animatableData: Double { get { level } set { level = newValue } }
         var body: some View {
             Canvas { g, size in
-                let gap = 6.6, first = run.rounded(.down), shift = (run - first) * gap
-                for i in 0...Int(size.width / gap) + 1 {
-                    let x = Double(i) * gap - shift + gap / 2, at = first + Double(i), edge = min(1, max(0, min(x, size.width - x) / 18))
-                    let loud = kind == .voice ? TourArt.speech(at) : kind == .music ? TourArt.song(at + 3) * 0.9 : TourArt.street(at)
-                    g.fill(TourArt.bar(x, size.height / 2, size.height * loud * level, 3), with: .color(color.opacity(edge * (0.28 + 0.72 * min(1, level * 3)))))
-                }
+                let (long, turn, pace, tall) = switch kind { case .voice: (92.0, 0.0, 0.9, 0.84); case .background: (150.0, 1.3, 0.5, 0.5); case .music: (62.0, 2.2, 1.2, 0.84) }
+                g.stroke(TourArt.line(size, long: long, turn: turn, time: time * pace) { _ in size.height / 2 * tall * level }, with: TourArt.ink(color.opacity(0.3 + 0.7 * min(1, level * 3)), size), style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
             }
         }
     }

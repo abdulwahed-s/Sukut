@@ -22,12 +22,14 @@ struct TourSpace {
     let first: Bool
     var page: Page
     var picked: Set<String>
-    /// The first page's picture has ended. Until then "Continue" waits.
+    /// The first page's picture has ended. Until then "Continue" is not there.
     var opened: Bool
     let began = Date.now
 
     /// The music in the sample video is gone.
     var clean = false
+    /// The last of it has gone too. Only now the page says so.
+    var quiet = false
     /// Shown here only. The real mode stays. Nothing means Off.
     var mode: PageFilter.Mode? = .music
     var panel = false
@@ -50,7 +52,7 @@ struct TourSpace {
     func keep() { Sites.shared.pick(picked, first: first) }
     /// A page begins from the start each time it comes.
     func begin(_ next: Page) {
-        clean = false; mode = .music; panel = false; tried = false; finger = nil; pressed = false; gone = []; shaking = nil; landed = 0
+        clean = false; quiet = false; mode = .music; panel = false; tried = false; finger = nil; pressed = false; gone = []; shaking = nil; landed = 0
         page = next
     }
 }
@@ -91,7 +93,7 @@ struct IntroView: View {
             guard !tour.opened else { return }
             // Nobody has to watch who cannot see it, or gets the simple page.
             if !simple, !UIAccessibility.isVoiceOverRunning { try? await Task.sleep(for: .seconds(TourLetter.seconds)) }
-            withAnimation(.easeOut(duration: 0.4)) { tour.opened = true }
+            withAnimation(.smooth(duration: 0.55)) { tour.opened = true }
         }
         .task(id: tour.page) { reading = true; if !simple { await play(tour.page) } }
         .accessibilityAction(.escape) { back() }
@@ -115,23 +117,23 @@ struct IntroView: View {
 
     // MARK: The letter that goes along
 
-    /// One letter for the whole tour: large at first, below the video, then in the bar of an app, as in Sukut itself.
+    /// One letter, large at first, then below the video. It ends as the button in the bar of an app, as in Sukut itself, and stays there.
     private var letter: some View {
-        let round = tour.page != .welcome && tour.page != .button, off = tour.page == .button && tour.mode == nil
+        let round = tour.page == .music, off = tour.page == .button && tour.mode == nil
         return ZStack {
             Circle().fill(Color.sukut).frame(width: 72, height: 72).scaleEffect(round ? 1 : 0.4).opacity(round ? 1 : 0).shadow(color: .black.opacity(0.28), radius: 10, y: 5)
             Group {
-                if tour.page == .button { SukutMark(state: off ? .off : .filtering, mode: tour.mode ?? .music, width: 36) } else {
+                if tour.page.rawValue >= Tour.Page.button.rawValue { SukutMark(state: off ? .off : .filtering, mode: tour.mode ?? .music, width: 36) } else {
                     Seen().frame(width: tour.page == .welcome ? TourLetter.width : 42).foregroundStyle(tour.page == .welcome ? Color.white : .ink)
                 }
             }
-            .opacity(tour.page == .welcome && !tour.opened ? 0 : 1)
+            .opacity(tour.page == .welcome && !tour.opened || tour.page.rawValue > Tour.Page.button.rawValue ? 0 : 1)
         }
         .animation(nil, value: tour.opened)
         .accessibilityHidden(true).allowsHitTesting(false)
     }
     private func place(_ wide: CGFloat) -> CGPoint {
-        let y: CGFloat = switch tour.page { case .welcome: 206; case .music: 252; case .button: TourButton.bar; case .ads: 392; case .apps: 48 }
+        let y: CGFloat = switch tour.page { case .welcome: 206; case .music: 252; default: TourButton.bar }
         return CGPoint(x: wide / 2, y: y)
     }
 
@@ -142,7 +144,7 @@ struct IntroView: View {
             header.padding(.horizontal, 10)
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
-                    if !type.isAccessibilitySize, tour.page != .apps { Seen().frame(width: 72).foregroundStyle(Color.sukut).accessibilityHidden(true) }
+                    if !type.isAccessibilitySize, tour.page == .welcome || tour.page == .button { Seen().frame(width: 72).foregroundStyle(Color.sukut).accessibilityHidden(true) }
                     words
                     if tour.page == .apps {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: type.isAccessibilitySize ? 130 : 84), spacing: 10, alignment: .top)], spacing: 20) {
@@ -172,12 +174,19 @@ struct IntroView: View {
             }
         }
     }
+    /// Before the first picture has ended there is no button at all, also not for VoiceOver. Its place stays free, so nothing moves when it comes.
     private var forward: some View {
-        Button(action: next) {
-            Text(tour.page == .apps ? L("Start", "ابدأ") : L("Continue", "متابعة")).font(.headline).foregroundStyle(tour.opened ? Color.black : .white.opacity(0.5))
-                .padding(.vertical, 14).padding(.horizontal, 20).frame(maxWidth: .infinity, minHeight: 56).background(.white.opacity(tour.opened ? 1 : 0.13), in: .capsule).contentShape(.capsule)
+        ZStack {
+            if tour.opened {
+                Button(action: next) {
+                    Text(tour.page == .apps ? L("Start", "ابدأ") : L("Continue", "متابعة")).font(.headline).foregroundStyle(Color.black)
+                        .padding(.vertical, 14).padding(.horizontal, 20).frame(maxWidth: .infinity, minHeight: 56).background(.white, in: .capsule).contentShape(.capsule)
+                }
+                .buttonStyle(PressStyle()).accessibilityIdentifier("intro-next")
+                .transition(.opacity.combined(with: .offset(y: still ? 0 : 12)))
+            }
         }
-        .buttonStyle(PressStyle()).disabled(!tour.opened).frame(maxWidth: 520).accessibilityIdentifier("intro-next")
+        .frame(maxWidth: 520, minHeight: 56)
         .sensoryFeedback(.impact(weight: .light), trigger: tour.opened) { $1 }
     }
     private var words: some View {
@@ -249,12 +258,15 @@ struct IntroView: View {
     private func wait(_ seconds: Double) async throws { try await Task.sleep(for: .seconds(seconds)) }
 
     private func playMusic() async throws {
-        if still { tour.clean = true; return }
+        if still { tour.clean = true; tour.quiet = true; return }
         while true {
             try await wait(2.2)
-            withAnimation(.smooth(duration: 0.5)) { tour.clean = true }
-            try await wait(6)
-            withAnimation(.smooth(duration: 0.5)) { tour.clean = false }
+            tour.clean = true
+            try await wait(1.3)
+            withAnimation(.smooth(duration: 0.4)) { tour.quiet = true }
+            try await wait(5)
+            tour.clean = false
+            withAnimation(.smooth(duration: 0.4)) { tour.quiet = false }
         }
     }
     private func playButton() async throws {
@@ -353,8 +365,8 @@ private struct TourMusic: View {
                 }
                 .clipShape(.rect(cornerRadius: 26, style: .continuous))
             TourSound(clean: tour.clean, still: still).frame(height: 104).padding(.top, 52)
-            Text(tour.clean ? L("Music removed", "بلا موسيقى") : L("With music", "مع الموسيقى")).font(.system(size: 14, weight: .semibold)).foregroundStyle(tour.clean ? Color.sukut : TourArt.music)
-                .id(tour.clean).transition(.opacity).frame(height: 22)
+            Text(tour.quiet ? L("Music removed", "بلا موسيقى") : L("With music", "مع الموسيقى")).font(.system(size: 14, weight: .semibold)).foregroundStyle(tour.quiet ? Color.sukut : TourArt.music)
+                .id(tour.quiet).transition(.opacity).frame(height: 22)
         }
         .task {
             // The voice goes on, whatever happens to the music.
@@ -517,7 +529,7 @@ private struct TourAd: View {
     }
 }
 
-/// The apps come out of the letter and take their places.
+/// The apps come up one after the other and take their places.
 private struct TourApps: View {
     static let offers = Sites.first + Sites.known.filter { app in !Sites.first.contains { $0.known == app.known } }
     let tour: Tour, wide: CGFloat
@@ -526,11 +538,10 @@ private struct TourApps: View {
         LazyVGrid(columns: Array(repeating: GridItem(.fixed(column), spacing: 0, alignment: .top), count: 4), spacing: 20) {
             ForEach(Array(Self.offers.enumerated()), id: \.element.known) { i, app in
                 let there = i < tour.landed
-                AppPick(app: app, tour: tour).scaleEffect(there ? 1 : 0.15).opacity(there ? 1 : 0)
-                    .offset(x: there ? 0 : (1.5 - CGFloat(i % 4)) * column, y: there ? 0 : -110 - CGFloat(i / 4) * 110)
+                AppPick(app: app, tour: tour).scaleEffect(there ? 1 : 0.7).opacity(there ? 1 : 0).offset(y: there ? 0 : 36)
             }
         }
-        .padding(.vertical, 22).padding(.horizontal, 10).background(.white.opacity(0.08), in: .rect(cornerRadius: 34, style: .continuous)).padding(.top, 116)
+        .padding(.vertical, 22).padding(.horizontal, 10).background(.white.opacity(0.08), in: .rect(cornerRadius: 34, style: .continuous)).frame(height: TourSpace.high)
     }
 }
 
